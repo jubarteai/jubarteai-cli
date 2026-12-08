@@ -1,4 +1,4 @@
-// Static specs of the 18 MCP tools, so `--help` works offline. They mirror the zod schemas in the app
+// Static specs of the 20 MCP tools, so `--help` works offline. They mirror the zod schemas in the app
 // (src/lib/mcp/tools/*.ts): same tool names and the same argument names. The app's drift guard
 // (e2e/cli-binary.spec.ts) compares toolSpecShape() with the live tools/list, so a tool or argument
 // added on the server fails there until this file follows. Enums, ranges and required-ness stay
@@ -40,6 +40,7 @@ function knowledgeWriteFlags(): ToolFlag[] {
     flag("tags", "string[]", "Keyword label (repeat for several)"),
     flag("kind", "string", `Entry kind: ${KINDS}`),
     flag("paths", "string[]", "Repo-relative file or folder the entry describes (repeat for several)"),
+    flag("departments", "string[]", "Department that can read the entry, by name (repeat for several; see list-departments). Company-wide: --json '{\"departments\":[]}'"),
     flag("metadata", "json", "Small object: status, supersedes, related_ids (JSON, @file or -)"),
   ];
 }
@@ -71,13 +72,14 @@ export const TOOL_SPECS: ToolSpec[] = [
     command: "echo-current-task",
     summary: "Broadcast what this agent is working on and see who overlaps",
     flags: [
-      flag("title", "string", "Task title"),
+      flag("title", "string", "Task title (required unless --status done)"),
       flag("description", "string", "Task description"),
       flag("tickets", "string[]", "Ticket id (repeat for several)"),
       flag("refs", "string[]", "Reference (repeat for several)"),
       flag("branches", "string[]", "Branch being worked on (repeat for several)"),
       flag("repositories", "string[]", "Repository slug (repeat for several)"),
       flag("paths", "string[]", "Repo-relative path being touched (repeat for several)"),
+      flag("status", "string", "in_progress (default) | done, which ends the current task and records nothing else"),
     ],
     needsAgent: true,
   },
@@ -105,6 +107,20 @@ export const TOOL_SPECS: ToolSpec[] = [
     command: "get-knowledge",
     summary: "Read one knowledge entry in full, by id or exact title",
     flags: [flag("id", "string", "Entry id"), flag("name", "string", "Exact entry title")],
+    needsAgent: true,
+  },
+  {
+    tool: "ask_knowledge",
+    command: "ask-knowledge",
+    summary: "Ask a question and get an answer from the knowledge you can read, with its sources",
+    flags: [flag("question", "string", "The question, in any language (at most 4000 characters; can take about 30 seconds)", { file: true })],
+    needsAgent: true,
+  },
+  {
+    tool: "list_departments",
+    command: "list-departments",
+    summary: "List the workspace's departments and which ones you are in",
+    flags: [],
     needsAgent: true,
   },
   {

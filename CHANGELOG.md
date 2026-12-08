@@ -2,6 +2,16 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.2.0
+
+Ask your company's knowledge, limit entries to departments, and mark a task done.
+
+### Added
+
+- **Two tools: `ask-knowledge` and `list-departments`** (`ask_knowledge`, `list_departments`). `ask-knowledge --question` answers from the knowledge you can read, with its sources; `--question-file` reads a long question from a file or standard input.
+- **`--departments`** on `create-knowledge` and `update-knowledge` (repeat for several) limits who can read the entry. `--json '{"departments":[]}'` makes it company-wide.
+- **`echo-current-task --status done`** ends the current task.
+
 ## 1.1.0
 
 Company skills: the skills your workspace's owners and admins approve are synced into each repository, so every connected agent uses them like local skills.

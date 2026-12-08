@@ -45,7 +45,7 @@ describe("COMMANDS", () => {
 
   it("registers setup, account, connect, exactly the spec 5.3 tool commands, call, inbox and hook, in help order", () => {
     expect(COMMANDS.map((command) => command.name)).toEqual([...PUBLIC_COMMANDS, "hook"]);
-    expect(TOOL_COMMAND_NAMES).toHaveLength(18);
+    expect(TOOL_COMMAND_NAMES).toHaveLength(20);
     expect(TOOL_COMMAND_NAMES[0]).toBe("connect");
     expect(COMMANDS.filter((command) => command.group === "setup").map((command) => command.name)).toEqual(SETUP);
     expect(COMMANDS.filter((command) => command.group === "account").map((command) => command.name)).toEqual(ACCOUNT);
