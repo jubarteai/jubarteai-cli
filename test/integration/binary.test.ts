@@ -317,15 +317,17 @@ describe("tool commands", () => {
   });
 
   // One row per tool command: the flags that exercise its arguments. The fake accepts anything; the table
-  // is checked against the CLI's own list of tools and against the server's 18.
+  // is checked against the CLI's own list of tools and against the server's 20.
   const COMMANDS: Record<string, { args: string[]; expect?: Record<string, unknown> }> = {
     connect: { args: ["--description", "again"] },
     disconnect: { args: [] },
     "list-agents": { args: [] },
+    "ask-knowledge": { args: ["--question", "How do refunds work?"], expect: { question: "How do refunds work?" } },
+    "list-departments": { args: [] },
     "echo-current-task": { args: ["--title", "T", "--repositories", "acme-app", "--paths", "src/", "--branches", "main"], expect: { title: "T", repositories: ["acme-app"], paths: ["src/"] } },
     "search-knowledge": { args: ["--query", "how do we deploy", "--kind", "decision", "--limit", "3"], expect: { query: "how do we deploy", kind: "decision", limit: 3 } },
     "get-knowledge": { args: ["--name", "Deploys"], expect: { name: "Deploys" } },
-    "create-knowledge": { args: ["--title", "T", "--description", "D", "--branches", "main", "--repositories", "acme-app", "--tags", "a", "--tags", "b"], expect: { tags: ["a", "b"] } },
+    "create-knowledge": { args: ["--title", "T", "--description", "D", "--branches", "main", "--repositories", "acme-app", "--tags", "a", "--tags", "b", "--departments", "Finance"], expect: { tags: ["a", "b"], departments: ["Finance"] } },
     "update-knowledge": { args: ["--id", "e1", "--title", "T2", "--expected-updated-at", "2026-01-01T00:00:00Z"], expect: { id: "e1", expected_updated_at: "2026-01-01T00:00:00Z" } },
     "verify-knowledge": { args: ["--id", "e1"], expect: { id: "e1" } },
     "message-agents": { args: ["--to", "eeeeeeee-0000-4000-8000-00000000000e", "--content", "hello", "--priority", "urgent"], expect: { to_agent_ids: ["eeeeeeee-0000-4000-8000-00000000000e"], content: "hello", priority: "urgent" } },

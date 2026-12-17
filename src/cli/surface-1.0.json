@@ -1,5 +1,12 @@
 {
   "commands": {
+    "ask-knowledge": {
+      "group": "tools",
+      "flags": {
+        "json": "json",
+        "question": "string"
+      }
+    },
     "call": {
       "group": "tools",
       "flags": {
@@ -37,6 +44,7 @@
       "group": "tools",
       "flags": {
         "branches": "string[]",
+        "departments": "string[]",
         "description": "string",
         "json": "json",
         "kind": "string",
@@ -69,6 +77,7 @@
         "paths": "string[]",
         "refs": "string[]",
         "repositories": "string[]",
+        "status": "string",
         "tickets": "string[]",
         "title": "string"
       }
@@ -126,6 +135,12 @@
       }
     },
     "list-agents": {
+      "group": "tools",
+      "flags": {
+        "json": "json"
+      }
+    },
+    "list-departments": {
       "group": "tools",
       "flags": {
         "json": "json"
@@ -247,6 +262,7 @@
       "group": "tools",
       "flags": {
         "branches": "string[]",
+        "departments": "string[]",
         "description": "string",
         "expected-updated-at": "string",
         "id": "string",
@@ -270,12 +286,14 @@
     }
   },
   "aliases": {
+    "ask_knowledge": "ask-knowledge",
     "check_inbox": "check-inbox",
     "create_knowledge": "create-knowledge",
     "echo_current_task": "echo-current-task",
     "get_knowledge": "get-knowledge",
     "get_skill": "get-skill",
     "list_agents": "list-agents",
+    "list_departments": "list-departments",
     "list_knowledge_gaps": "list-knowledge-gaps",
     "list_knowledge_merges": "list-knowledge-merges",
     "list_skills": "list-skills",

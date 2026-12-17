@@ -41,6 +41,9 @@ const CASES: Array<[command: string, argv: string[], tool: string, args: Record<
   ["list-skills", ["list-skills", "--repository", "acme-app"], "list_skills", { repository: "acme-app" }],
   ["get-skill", ["get-skill", "--name", "pdf-tools", "--manifest"], "get_skill", { name: "pdf-tools", manifest: true }],
   ["list-agents", ["list-agents"], "list_agents", {}],
+  ["ask-knowledge", ["ask-knowledge", "--question", "How do refunds work?"], "ask_knowledge", { question: "How do refunds work?" }],
+  ["list-departments", ["list-departments"], "list_departments", {}],
+  ["echo-current-task --status", ["echo-current-task", "--status", "done"], "echo_current_task", { status: "done" }],
   [
     "echo-current-task",
     ["echo-current-task", "--title", "Fix bug", "--description", "d", "--tickets", "ENG-1", "--refs", "r1", "--refs", "r2", "--branches", "b", "--repositories", "jubarteai", "--paths", "src/a.ts", "--paths", "src/b/"],
@@ -56,9 +59,16 @@ const CASES: Array<[command: string, argv: string[], tool: string, args: Record<
   ["get-knowledge", ["get-knowledge", "--id", "11111111-0000-4000-8000-000000000001", "--name", "Title"], "get_knowledge", { id: "11111111-0000-4000-8000-000000000001", name: "Title" }],
   [
     "create-knowledge",
-    ["create-knowledge", "--title", "T", "--description", "body", "--branches", "main", "--repositories", "jubarteai", "--refs", "r", "--tags", "t", "--kind", "decision", "--paths", "p", "--metadata", '{"status":"done"}'],
+    ["create-knowledge", "--title", "T", "--description", "body", "--branches", "main", "--repositories", "jubarteai", "--refs", "r", "--tags", "t", "--kind", "decision", "--paths", "p", "--departments", "Finance", "--departments", "Legal", "--metadata", '{"status":"done"}'],
     "create_knowledge",
-    { title: "T", description: "body", branches: ["main"], repositories: ["jubarteai"], refs: ["r"], tags: ["t"], kind: "decision", paths: ["p"], metadata: { status: "done" } },
+    { title: "T", description: "body", branches: ["main"], repositories: ["jubarteai"], refs: ["r"], tags: ["t"], kind: "decision", paths: ["p"], departments: ["Finance", "Legal"], metadata: { status: "done" } },
+  ],
+  // No departments at all (company-wide) is an empty array, which only --json can say.
+  [
+    "update-knowledge to company-wide",
+    ["update-knowledge", "--id", "11111111-0000-4000-8000-000000000001", "--json", '{"departments":[]}'],
+    "update_knowledge",
+    { id: "11111111-0000-4000-8000-000000000001", departments: [] },
   ],
   [
     "update-knowledge",
@@ -87,11 +97,11 @@ const CASES: Array<[command: string, argv: string[], tool: string, args: Record<
   ],
 ];
 
-describe("the 17 tool commands", () => {
+describe("the 19 tool commands", () => {
   it("cover every command of TOOL_COMMANDS", () => {
     const covered = new Set(CASES.map(([, argv]) => argv[0]));
     expect([...covered].sort()).toEqual(TOOL_COMMANDS.map((c) => c.name).sort());
-    expect(TOOL_COMMANDS).toHaveLength(17);
+    expect(TOOL_COMMANDS).toHaveLength(19);
     expect(TOOL_COMMANDS.every((c) => c.group === "tools")).toBe(true);
   });
 

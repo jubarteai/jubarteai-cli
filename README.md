@@ -183,6 +183,8 @@ Each command calls one JubarteAI tool and prints its answer as one line of JSON.
 | `jubarteai echo-current-task` | `echo_current_task` |
 | `jubarteai search-knowledge` | `search_knowledge` |
 | `jubarteai get-knowledge` | `get_knowledge` |
+| `jubarteai ask-knowledge` | `ask_knowledge` |
+| `jubarteai list-departments` | `list_departments` |
 | `jubarteai create-knowledge` | `create_knowledge` |
 | `jubarteai update-knowledge` | `update_knowledge` |
 | `jubarteai verify-knowledge` | `verify_knowledge` |
