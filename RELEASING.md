@@ -44,7 +44,7 @@ Do not configure the trusted publisher yet.
 
 ## Before every tag: re-check the Node floor
 
-The floor is the security-patched Node release of each LTS line (grill D33). On 2026-11-10 it was `22.23.4` / `24.22.1` / `26.12.1`; since the 2026-11-10/11 Node security releases it is `22.23.5` / `24.22.3` / `26.13.1` (released as 0.1.1). `docs/plans/jubarteai-cli-proofs/p4-node-npm.md` in the app repo has the background.
+The floor is the security-patched Node release of each LTS line (grill D33). On 2026-11-10 it was `22.23.4` / `24.22.1` / `26.12.1`; after the 2026-11-10/11 Node security releases it was `22.23.5` / `24.22.3` / `26.13.1` (0.1.1 to 1.2.0); since the 2026-12-07 ones it is `22.24.0` / `24.24.0` / `26.15.0` (1.3.0). `docs/plans/jubarteai-cli-proofs/p4-node-npm.md` in the app repo has the background.
 
 **On or after 2026-11-11, before the first tag**, and again before each later release:
 
@@ -133,7 +133,7 @@ and checks the banner, the checklist (Space, `d`, Enter), the closing tally, `NO
 
 Windows gates a pull request and a release like Linux and macOS (one job, `windows-latest` / Node 24.x). The suite runs there whole: the init sandbox and the integration harness start the CLI on a `node.exe` hard-linked into the sandbox whose `node_modules/npm/bin` holds the npx/npm stubs (the CLI runs npx and npm as `node <npx-cli.js | npm-cli.js next to node>`, never through a PATH shim), with `.cmd` shims for `claude` and `codex`; the pseudo-terminal tests run on ConPTY. `test/setup-env.ts` mirrors `HOME` into `USERPROFILE` and points `TEMP` at the long name of the runner's 8.3 temp path. The few cases that are POSIX by nature skip on Windows and say why: file mode bits, `sh` syntax in a hook line, the absolute `"node" "script"` hook form (Windows registers the bare `jubarteai`), and a re-raised SIGINT.
 
-When a test fails, the **Failure digest** step lists every failed test as notice annotations on the job (Actions keeps only 10 error annotations per step), which can be read without access to the job log. To widen Windows coverage, add a floor (`22.23.5`) to the matrix's `include` list.
+When a test fails, the **Failure digest** step lists every failed test as notice annotations on the job (Actions keeps only 10 error annotations per step), which can be read without access to the job log. To widen Windows coverage, add a floor (`22.24.0`) to the matrix's `include` list.
 
 ## Rollback
 

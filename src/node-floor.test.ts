@@ -34,8 +34,8 @@ describe("node floor", () => {
     expect(ENGINES_RANGE).toBe(`^${NODE_FLOORS[22]} || ^${NODE_FLOORS[24]} || >=${NODE_FLOORS[26]}`);
   });
 
-  const refused = ["12.0.0", "20.20.2", "21.9.0", "22.23.3", "23.5.0", "24.22.0", "25.1.0", "26.12.0", "27.0.0"];
-  const accepted = ["22.23.5", "22.99.0", "24.22.3", "26.13.1", "28.0.0"];
+  const refused = ["12.0.0", "20.20.2", "21.9.0", "22.23.5", "23.5.0", "24.23.0", "25.1.0", "26.14.0", "27.0.0"];
+  const accepted = ["22.24.0", "22.99.0", "24.24.0", "26.15.0", "28.0.0"];
 
   it.each(refused)("refuses %s", (version) => {
     expect(meetsNodeFloor(version)).toBe(false);
@@ -104,15 +104,15 @@ describe("node floor", () => {
       for (const argv of [["node", "jubarteai", "status"], ["node", "jubarteai"], ["node", "jubarteai", "--help", "hook"]]) {
         const { exits, stderr } = await runBin("20.20.2", argv);
         expect(exits[0]).toBe(1);
-        expect(stderr).toContain("needs Node 22.23.5");
+        expect(stderr).toContain("needs Node 22.24.0");
       }
     });
 
     it("under a supported Node a hook whose CLI cannot load exits 0 silently, other commands report it", async () => {
-      const hook = await runBin("24.22.3", ["node", "jubarteai", "hook", "session-end"]);
+      const hook = await runBin("24.24.0", ["node", "jubarteai", "hook", "session-end"]);
       expect(hook.exits[0]).toBe(0);
       expect(hook.stderr).toBe("");
-      const other = await runBin("24.22.3", ["node", "jubarteai", "status"]);
+      const other = await runBin("24.24.0", ["node", "jubarteai", "status"]);
       expect(other.exits[0]).toBe(1);
       expect(other.stderr).toContain("failed to start");
     });

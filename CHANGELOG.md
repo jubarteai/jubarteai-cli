@@ -10,6 +10,10 @@ Retire knowledge that no longer applies.
 
 - **`retire-knowledge`** (`retire_knowledge`): `--id` and `--reason` take an entry that nothing replaces out of search. Nothing is deleted, and `--restore` puts it back.
 
+### Changed
+
+- **The Node floor moves up to the December 2026 security releases**: `22.24.0`, `24.24.0` or `26.15.0`. An older Node is refused with the version to install.
+
 ### Notes
 
 - `echo-current-task` prints a new `recheck` field from the server: up to three flagged entries about the files you named in `--paths`.
