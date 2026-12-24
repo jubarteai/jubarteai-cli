@@ -1,4 +1,4 @@
-// Static specs of the 20 MCP tools, so `--help` works offline. They mirror the zod schemas in the app
+// Static specs of the 21 MCP tools, so `--help` works offline. They mirror the zod schemas in the app
 // (src/lib/mcp/tools/*.ts): same tool names and the same argument names. The app's drift guard
 // (e2e/cli-binary.spec.ts) compares toolSpecShape() with the live tools/list, so a tool or argument
 // added on the server fails there until this file follows. Enums, ranges and required-ness stay
@@ -147,6 +147,18 @@ export const TOOL_SPECS: ToolSpec[] = [
     summary: "Confirm a knowledge entry is still true after re-checking it",
     flags: [
       flag("id", "string", "Entry id"),
+      flag("expected_updated_at", "string", "updated_at from get-knowledge: refuse if the entry changed since"),
+    ],
+    needsAgent: true,
+  },
+  {
+    tool: "retire_knowledge",
+    command: "retire-knowledge",
+    summary: "Take an entry that no longer applies out of search, with a reason (--restore undoes it)",
+    flags: [
+      flag("id", "string", "Entry id"),
+      flag("reason", "string", "Why it no longer applies (required unless --restore)"),
+      flag("restore", "boolean", "Put a retired entry back in use"),
       flag("expected_updated_at", "string", "updated_at from get-knowledge: refuse if the entry changed since"),
     ],
     needsAgent: true,

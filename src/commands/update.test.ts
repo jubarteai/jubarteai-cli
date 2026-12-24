@@ -239,7 +239,7 @@ async function update(argv: string[] = [], opts: RunOpts = {}): Promise<RunResul
     isTty: () => false,
     choice: choiceFn as unknown as UpdateDeps["choice"],
     latestSkill: sb.latest,
-    nodeVersion: "24.22.3",
+    nodeVersion: "24.24.0",
     cliCommand: () => ({ command: NEW_HOOK_COMMAND, npx: false }),
     locateInstall: () => ({ prefix: sb.prefix, entry: entryFile() }),
     ...opts.deps,

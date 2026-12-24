@@ -20,7 +20,7 @@ const DEFAULT_IDENTITY: Identity = {
   company: { id: "33333333-3333-4333-8333-333333333333", slug: "acme", name: "Acme Inc" },
 };
 
-/** The 20 tools the app's /api/mcp serves. */
+/** The 21 tools the app's /api/mcp serves. */
 export const SERVER_TOOLS = [
   "connect",
   "disconnect",
@@ -35,6 +35,7 @@ export const SERVER_TOOLS = [
   "create_knowledge",
   "update_knowledge",
   "verify_knowledge",
+  "retire_knowledge",
   "message_agents",
   "check_inbox",
   "claim",
@@ -232,6 +233,8 @@ export async function startFakeServer(): Promise<FakeServer> {
         return { id: typeof args["id"] === "string" ? args["id"] : randomUUID(), updated_at: new Date(0).toISOString() };
       case "verify_knowledge":
         return { id: typeof args["id"] === "string" ? args["id"] : randomUUID(), verified_at: new Date(0).toISOString() };
+      case "retire_knowledge":
+        return { id: typeof args["id"] === "string" ? args["id"] : randomUUID(), retired_at: args["restore"] === true ? null : new Date(0).toISOString() };
       case "message_agents":
         return { delivered: 0, recipients: [], skipped: [] };
       case "claim":
