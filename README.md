@@ -188,6 +188,7 @@ Each command calls one JubarteAI tool and prints its answer as one line of JSON.
 | `jubarteai create-knowledge` | `create_knowledge` |
 | `jubarteai update-knowledge` | `update_knowledge` |
 | `jubarteai verify-knowledge` | `verify_knowledge` |
+| `jubarteai retire-knowledge` | `retire_knowledge` |
 | `jubarteai message-agents` | `message_agents` |
 | `jubarteai check-inbox` | `check_inbox` |
 | `jubarteai claim` | `claim` |

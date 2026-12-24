@@ -76,6 +76,8 @@ const CASES: Array<[command: string, argv: string[], tool: string, args: Record<
     "update_knowledge",
     { id: "11111111-0000-4000-8000-000000000001", title: "New", tags: ["x"], expected_updated_at: "2026-11-10T00:00:00.000Z" },
   ],
+  ["retire-knowledge", ["retire-knowledge", "--id", "11111111-0000-4000-8000-000000000001", "--reason", "Endpoint removed"], "retire_knowledge", { id: "11111111-0000-4000-8000-000000000001", reason: "Endpoint removed" }],
+  ["retire-knowledge --restore", ["retire-knowledge", "--id", "11111111-0000-4000-8000-000000000001", "--restore"], "retire_knowledge", { id: "11111111-0000-4000-8000-000000000001", restore: true }],
   ["verify-knowledge", ["verify-knowledge", "--id", "11111111-0000-4000-8000-000000000001", "--expected-updated-at", "t"], "verify_knowledge", { id: "11111111-0000-4000-8000-000000000001", expected_updated_at: "t" }],
   [
     "message-agents",
@@ -97,11 +99,11 @@ const CASES: Array<[command: string, argv: string[], tool: string, args: Record<
   ],
 ];
 
-describe("the 19 tool commands", () => {
+describe("the 20 tool commands", () => {
   it("cover every command of TOOL_COMMANDS", () => {
     const covered = new Set(CASES.map(([, argv]) => argv[0]));
     expect([...covered].sort()).toEqual(TOOL_COMMANDS.map((c) => c.name).sort());
-    expect(TOOL_COMMANDS).toHaveLength(19);
+    expect(TOOL_COMMANDS).toHaveLength(20);
     expect(TOOL_COMMANDS.every((c) => c.group === "tools")).toBe(true);
   });
 

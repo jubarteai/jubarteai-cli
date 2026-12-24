@@ -22,14 +22,15 @@ const APP_SHAPE: Record<string, string[]> = {
   message_agents: ["agent_id", "all", "content", "priority", "reply_to", "to_agent_ids"],
   release: ["agent_id", "resource"],
   resolve_knowledge_merge: ["action", "agent_id", "description", "id", "snooze_days", "title"],
+  retire_knowledge: ["agent_id", "expected_updated_at", "id", "reason", "restore"],
   search_knowledge: ["agent_id", "branches", "include_superseded", "kind", "limit", "needs_verification", "paths", "query", "refs", "repositories"],
   update_knowledge: ["agent_id", "branches", "departments", "description", "expected_updated_at", "id", "kind", "metadata", "paths", "refs", "repositories", "tags", "title"],
   verify_knowledge: ["agent_id", "expected_updated_at", "id"],
 };
 
 describe("TOOL_SPECS", () => {
-  it("covers exactly the 20 tools the app registers, with their argument names", () => {
-    expect(Object.keys(APP_SHAPE)).toHaveLength(20);
+  it("covers exactly the 21 tools the app registers, with their argument names", () => {
+    expect(Object.keys(APP_SHAPE)).toHaveLength(21);
     expect(toolSpecShape()).toEqual(APP_SHAPE);
   });
 

@@ -2,6 +2,19 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.3.0
+
+Retire knowledge that no longer applies.
+
+### Added
+
+- **`retire-knowledge`** (`retire_knowledge`): `--id` and `--reason` take an entry that nothing replaces out of search. Nothing is deleted, and `--restore` puts it back.
+
+### Notes
+
+- `echo-current-task` prints a new `recheck` field from the server: up to three flagged entries about the files you named in `--paths`.
+- A server without the tool answers with an unknown-tool error.
+
 ## 1.2.0
 
 Ask your company's knowledge, limit entries to departments, and mark a task done.

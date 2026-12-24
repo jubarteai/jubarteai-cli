@@ -212,6 +212,16 @@
         "title": "string"
       }
     },
+    "retire-knowledge": {
+      "group": "tools",
+      "flags": {
+        "expected-updated-at": "string",
+        "id": "string",
+        "json": "json",
+        "reason": "string",
+        "restore": "boolean"
+      }
+    },
     "search-knowledge": {
       "group": "tools",
       "flags": {
@@ -299,6 +309,7 @@
     "list_skills": "list-skills",
     "message_agents": "message-agents",
     "resolve_knowledge_merge": "resolve-knowledge-merge",
+    "retire_knowledge": "retire-knowledge",
     "search_knowledge": "search-knowledge",
     "update_knowledge": "update-knowledge",
     "verify_knowledge": "verify-knowledge"
