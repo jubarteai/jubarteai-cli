@@ -1,6 +1,16 @@
 # Releasing jubarteai
 
-A release is a `vX.Y.Z` tag on `main`. Pushing the tag runs `.github/workflows/release.yml`: the whole CI matrix; then a **Build the tarball** job, which has no publishing rights (it runs `npm ci` and the build, then `npm pack`, and uploads the tarball as an artifact); then a **Publish to npm** job, which installs and builds nothing: it checks that the tag equals the tarball's version and that the commit is on `main`, then runs `npm publish <tarball> --tag <latest|next> --provenance --access public --ignore-scripts`. A version with a `-` in it (for example `0.2.0-rc.1`) is published under the `next` dist-tag and never becomes `latest`.
+**Merging a new version to `main` publishes it.** Nobody pushes a tag. Every push to `main` runs `.github/workflows/release.yml`:
+
+1. **Is there a new version?** compares the version in `package.json` with npm (`scripts/release-plan.mjs`). Already on npm: the run ends there, green, and nothing is published. That is what most merges do. Not on npm and newer than npm's `latest`: the release goes on. Not on npm and not newer, no `CHANGELOG.md` section, a tag `vX.Y.Z` on another commit, or no clear answer from npm: the run fails with nothing published.
+2. The whole CI matrix.
+3. **Build the tarball**, which has no publishing rights: `npm ci`, the build, then `npm pack`, and the tarball is uploaded as an artifact.
+4. **Publish to npm**, which installs and builds nothing: it checks that the tarball is the planned version and that the commit is on `main`, then runs `npm publish <tarball> --tag <latest|next> --provenance --access public --ignore-scripts`.
+5. **Tag and GitHub Release**: the tag `vX.Y.Z` on the merged commit, and the release with the changelog's notes.
+
+A version with a `-` in it (for example `0.2.0-rc.1`) is published under the `next` dist-tag and never becomes `latest`.
+
+A version stays due until it is on npm: if a release run fails, the next merge to `main` tries again, whatever that merge changes.
 
 There is no npm token anywhere. Publishing uses npm trusted publishing (OIDC): npm trusts one GitHub repository and one workflow file name. Keep the workflow named `release.yml`, and keep the repository `jubarteai/jubarteai-cli` public (provenance is not generated from a private repo).
 
@@ -42,11 +52,11 @@ These steps need the owner's npm account. Do them in order.
 
 Do not configure the trusted publisher yet.
 
-## Before every tag: re-check the Node floor
+## Before every release: re-check the Node floor
 
 The floor is the security-patched Node release of each LTS line (grill D33). On 2026-11-10 it was `22.23.4` / `24.22.1` / `26.12.1`; after the 2026-11-10/11 Node security releases it was `22.23.5` / `24.22.3` / `26.13.1` (0.1.1 to 1.2.0); since the 2026-12-07 ones it is `22.24.0` / `24.24.0` / `26.15.0` (1.3.0). `docs/plans/jubarteai-cli-proofs/p4-node-npm.md` in the app repo has the background.
 
-**On or after 2026-11-11, before the first tag**, and again before each later release:
+Before merging a new version:
 
 1. Read `https://nodejs.org/en/blog/vulnerability` and `https://nodejs.org/dist/index.json`. Take the newest entry with `"security": true` for each of lines 22, 24 and 26.
 2. If any is newer than the current floor, change the floor everywhere in one commit:
@@ -65,9 +75,9 @@ The floor is the security-patched Node release of each LTS line (grill D33). On 
 
    Expected: all tests pass. They compare `NODE_FLOORS`, the `bin` table, `engines.node` and the CI matrix.
 
-## Configure the trusted publisher (right before the tag)
+## Configure the trusted publisher (once)
 
-An unused trusted-publisher configuration expires 2 days after it is created. Do this step on the day you tag, after the floor re-check and after the release commit is on `main`.
+Done: 1.2.0 was published through it. This is for setting it up again. An unused configuration expires 2 days after it is created, so do it on the day of a release.
 
 1. On npmjs.com open the `jubarteai` package, **Settings**, **Trusted Publisher**, choose **GitHub Actions**, and enter:
    - Organization or user: `jubarteai`
@@ -90,20 +100,12 @@ An unused trusted-publisher configuration expires 2 days after it is created. Do
 
    Expected: one entry naming `jubarteai/jubarteai-cli` and `release.yml`. npm does not validate the configuration when you save it: a wrong file name or repository only fails at publish time (`E404` or an OIDC error in the publish job). A configuration cannot be edited; delete it (`npm trust revoke --id <id>`) and create it again.
 
-## Tag procedure
+## Release procedure
 
-1. The CLI lands through two pull requests (PR 1 and PR 2). Merge each with a **merge commit or a rebase merge, never a squash**: the app repository pins CLI commits by SHA (the `jubarteai-cli` submodule), and a squash would leave the pinned commits unreachable from `main`.
-2. On `main`, set the version in `package.json` and `package-lock.json` (for `0.1.0` they are already at `0.1.0`; for later releases `npm version <X.Y.Z> --no-git-tag-version`). Commit it, and wait for CI to be green on that commit.
-3. Tag and push:
-
-   ```bash
-   git switch main && git pull --ff-only
-   git tag -a vX.Y.Z -m "vX.Y.Z"
-   git push origin vX.Y.Z
-   ```
-
-   The tag must equal `v` plus the `package.json` version, and the tagged commit must be on `main`, or the publish job stops before publishing.
-4. Watch the **Release** run in GitHub Actions: the test matrix, then **Build the tarball**, then **Publish to npm**.
+1. In the pull request, set the version in `package.json` and `package-lock.json` (`npm version <X.Y.Z> --no-git-tag-version`) and add the `## X.Y.Z` section to `CHANGELOG.md` (`test/changelog.test.ts` fails without it).
+2. Wait for CI to be green. **Merging publishes**, so whoever merges is approving the release.
+3. Merge with a **merge commit or a rebase merge, never a squash**: the app repository pins CLI commits by SHA (the `jubarteai-cli` submodule), and a squash would leave the pinned commits unreachable from `main`.
+4. Watch the **Release** run in GitHub Actions. If a job fails for a passing reason (a runner that never came, npm not answering), use **Re-run failed jobs** on that run.
 5. Verify the release:
 
    ```bash
@@ -115,12 +117,12 @@ An unused trusted-publisher configuration expires 2 days after it is created. Do
    Expected: `X.Y.Z`; a provenance object (npm also shows a "Built and signed on GitHub Actions" badge on the package page); and `X.Y.Z` printed by the CLI.
    For a prerelease, `npm view jubarteai dist-tags` must show `next: X.Y.Z-...` and `latest` unchanged, and the install command is `npx --yes jubarteai@next --version`.
 6. **First release only:** on npmjs.com, package **Settings**, **Publishing access**, choose **Require two-factor authentication and disallow tokens**. It only affects token authentication, so the trusted publisher keeps working.
-7. The **GitHub Release** job runs after the publish job. Its notes are the `## X.Y.Z` section of `CHANGELOG.md` (`scripts/changelog-section.mjs`), so add that section in the release commit, before tagging: the job, and `test/changelog.test.ts` for the current version, fail without it. Check with `gh release view vX.Y.Z`.
+7. Check the tag and the release with `gh release view vX.Y.Z`. If only that job failed, the package is already on npm: use **Re-run failed jobs**, since a new run would find the version published and stop.
 8. Anything outside this repository that tells people to run the CLI through npm (the skills README, install pages, the app's install and update scripts) waits until step 5 passes on production.
 
 ## The 1.0.0 release
 
-1.0.0 lands as the stacked pull requests of the plan (worktrees, terminal UI, one approval, uninstall, CLI surface, release), each merged **without a squash**. Before tagging, the owner runs the tarball from the release commit in a real terminal, in a scratch repository and in one of its linked worktrees:
+1.0.0 lands as the stacked pull requests of the plan (worktrees, terminal UI, one approval, uninstall, CLI surface, release), each merged **without a squash**. Before the release, the owner runs the tarball from the release commit in a real terminal, in a scratch repository and in one of its linked worktrees:
 
 ```bash
 npm pack
@@ -146,6 +148,6 @@ Never `npm unpublish`: it breaks everyone who already installed or pinned the ve
    ```
 
    The deprecation message is shown on every install of that version. This needs the owner's 2FA; it is not done from the workflow.
-2. Fix forward: land the fix on `main` and release a patch version (`X.Y.Z+1`) with the tag procedure above. npm moves `latest` to it.
+2. Fix forward: land the fix on `main` and release a patch version (`X.Y.Z+1`) with the release procedure above. npm moves `latest` to it.
 3. If the previous version is the good one and a fix will take time, point `latest` back at it: `npm dist-tag add jubarteai@<good-version> latest`.
-4. If the publish job fails after the tag was pushed (before anything was published), fix the cause, then delete and re-push the tag on the corrected commit: `git push origin :refs/tags/vX.Y.Z`, then tag again. Check first that `npm view jubarteai@X.Y.Z` returns `E404`; if the version is already on npm, do not reuse it, release the next patch.
+4. If the publish job fails before anything was published, nothing has to be undone: no tag exists yet. Re-run the failed jobs, or land the fix on `main` and that merge releases the same version. If the version is already on npm, do not reuse it, release the next patch.

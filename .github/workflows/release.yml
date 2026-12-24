@@ -1,24 +1,64 @@
 name: Release
 
-# Pushing a tag vX.Y.Z tests the package on the whole CI matrix, builds the
-# tarball in a job that has no publishing rights, then publishes exactly that
-# tarball to npm with provenance. There is no npm token: npm trusted publishing
-# (OIDC) is configured on npmjs.com for this repository and this file name, so
-# keep the file name release.yml. Steps: RELEASING.md.
+# Merging a new version to main releases it. Every push to main compares the
+# version in package.json with npm: already published, and the run ends there;
+# new, and it tests the package on the whole CI matrix, builds the tarball in a
+# job that has no publishing rights, publishes exactly that tarball to npm with
+# provenance, then creates the tag vX.Y.Z and the GitHub Release. Nobody pushes
+# a tag. There is no npm token: npm trusted publishing (OIDC) is configured on
+# npmjs.com for this repository and this file name, so keep the file name
+# release.yml. Steps: RELEASING.md.
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
   contents: read
 
+# One release at a time. A newer push replaces a waiting run, which loses nothing: it carries the same version or a newer one.
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
+  plan:
+    name: Is there a new version?
+    if: github.repository == 'jubarteai/jubarteai-cli'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.24.0"
+      - name: Compare package.json with npm
+        id: plan
+        run: node scripts/release-plan.mjs
+      # Checked before anything is published: the release needs notes, and the tag must be free or already on this commit.
+      - name: The changelog section and the tag
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -eu
+          node scripts/changelog-section.mjs "$VERSION" > /dev/null
+          refs="$(git ls-remote --tags origin "refs/tags/v$VERSION" "refs/tags/v$VERSION^{}")"
+          # The last line is the commit: an annotated tag lists its own object first, then the commit it points to.
+          tagged="$(printf '%s\n' "$refs" | tail -n 1 | cut -f 1)"
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::the tag v$VERSION already exists on another commit ($tagged)"
+            exit 1
+          fi
+
   test:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -54,17 +94,17 @@ jobs:
           retention-days: 7
 
   # Holds the OIDC id-token permission, so it runs no install script and no build: it only
-  # checks the tag and publishes the tarball from the build job.
+  # checks the version and publishes the tarball from the build job.
   publish:
     name: Publish to npm
-    needs: build
+    needs: [plan, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
     steps:
-      # The checkout is only for the "tag is on main" check.
+      # The checkout is only for the "commit is on main" check.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
@@ -77,10 +117,10 @@ jobs:
         with:
           name: package
           path: ${{ runner.temp }}/package
-      - name: The tag equals the tarball's version and is on main
+      - name: The tarball is the planned version and the commit is on main
         id: check
         env:
-          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
           PACKAGE_DIR: ${{ runner.temp }}/package
         run: |
           set -eu
@@ -93,8 +133,8 @@ jobs:
           name="$(tar -xOzf "$tarball" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).name')"
           version="$(tar -xOzf "$tarball" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
           [ "$name" = "jubarteai" ] || { echo "tarball is $name, not jubarteai"; exit 1; }
-          [ "$TAG" = "v$version" ] || { echo "tag $TAG does not match the tarball version v$version"; exit 1; }
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag $TAG is not on main"; exit 1; }
+          [ "$VERSION" = "$version" ] || { echo "the tarball is $version, not $VERSION"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_SHA is not on main"; exit 1; }
           # A prerelease (any "-" in the version) never takes the latest tag.
           case "$version" in
             *-*) dist_tag=next ;;
@@ -109,11 +149,11 @@ jobs:
           DIST_TAG: ${{ steps.check.outputs.dist_tag }}
         run: npm publish "$TARBALL" --tag "$DIST_TAG" --provenance --access public --ignore-scripts
 
-  # After the package is on npm: the GitHub Release, with the notes taken from the matching CHANGELOG.md section. Only this job
-  # can write to the repository, and it holds no npm credential; it runs nothing from the package.
+  # After the package is on npm: the tag and the GitHub Release, with the notes taken from the matching CHANGELOG.md
+  # section. Only this job can write to the repository, and it holds no npm credential; it runs nothing from the package.
   github-release:
-    name: GitHub Release
-    needs: publish
+    name: Tag and GitHub Release
+    needs: [plan, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -122,10 +162,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Create the release
+      # Creates the tag on this commit (--target) unless it is already there. A tag made with this token starts no other workflow.
+      - name: Create the tag and the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: v${{ needs.plan.outputs.version }}
         run: |
           set -eu
           node scripts/changelog-section.mjs "$TAG" > "$RUNNER_TEMP/notes.md"
@@ -134,4 +175,4 @@ jobs:
             *) prerelease="" ;;
           esac
           # shellcheck disable=SC2086
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $prerelease
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $prerelease

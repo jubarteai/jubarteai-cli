@@ -5,8 +5,8 @@ name: CI
 # - test: every supported Node (each line's floor and its newest release) on Linux, where runners are fastest; macOS
 #   and Windows once each on the current LTS, for what does depend on the OS (paths, file modes, pty, processes).
 # - old-node: the floor refusal is plain JavaScript in bin/jubarteai.js, so one OS covers it.
-# Branch pushes are tested by their pull request; push runs only for main. Tag pushes are tested by release.yml,
-# which calls this workflow.
+# Branch pushes are tested by their pull request; push runs only for main. A merge that carries a new version is
+# tested once more by release.yml, which calls this workflow before publishing.
 
 on:
   push:
