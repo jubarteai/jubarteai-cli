@@ -69,7 +69,7 @@ function runtime(): HookRuntime {
 }
 
 function input(event: HookEvent, over: Partial<HookInput> = {}): HookInput {
-  return { harness: "claude-code", hint: "claude-code", event, sessionId: "sess-1", source: "startup", cwd: sandbox.repo, ...over };
+  return { harness: "claude-code", hint: "claude-code", event, sessionId: "sess-1", source: "startup", cwd: sandbox.repo, stopHookActive: false, backgroundTasks: [], ...over };
 }
 
 function cacheAgent(origin: string): void {
