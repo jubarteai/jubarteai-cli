@@ -22,7 +22,7 @@ irm https://jubarte.ai/install.ps1 | iex
 
 Both scripts install the same npm package. To skip the browser sign-in, set `JUBARTEAI_TOKEN` to a key from the dashboard before running them; it is passed to `init` for that one command and never as an argument. `init` saves that key as a login on this machine (see Security). If `npm install -g` is not allowed, the script retries with `--prefix "$HOME/.local"` and tells you the `PATH` line to add; it never edits a shell profile.
 
-Requires Node `^22.23.5 || ^24.22.3 || >=26.13.1`: 22.23.5 or newer on the 22 line, 24.22.3 or newer on the 24 line, or 26.13.1 or newer. Odd-numbered Node releases are not supported. The package has no runtime dependencies. What stays stable across 1.x is listed in [STABILITY.md](STABILITY.md); changes are in [CHANGELOG.md](CHANGELOG.md).
+Requires Node `^22.24.0 || ^24.24.0 || >=26.15.0`: 22.24.0 or newer on the 22 line, 24.24.0 or newer on the 24 line, or 26.15.0 or newer. Odd-numbered Node releases are not supported. The package has no runtime dependencies. What stays stable across 1.x is listed in [STABILITY.md](STABILITY.md); changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Set up a repo
 
@@ -183,9 +183,12 @@ Each command calls one JubarteAI tool and prints its answer as one line of JSON.
 | `jubarteai echo-current-task` | `echo_current_task` |
 | `jubarteai search-knowledge` | `search_knowledge` |
 | `jubarteai get-knowledge` | `get_knowledge` |
+| `jubarteai ask-knowledge` | `ask_knowledge` |
+| `jubarteai list-departments` | `list_departments` |
 | `jubarteai create-knowledge` | `create_knowledge` |
 | `jubarteai update-knowledge` | `update_knowledge` |
 | `jubarteai verify-knowledge` | `verify_knowledge` |
+| `jubarteai retire-knowledge` | `retire_knowledge` |
 | `jubarteai message-agents` | `message_agents` |
 | `jubarteai check-inbox` | `check_inbox` |
 | `jubarteai claim` | `claim` |
@@ -201,6 +204,18 @@ jubarteai call <tool> --json '{"limit": 5}'
 ```
 
 `call` fills in `agent_id` from `--agent` or the session when the tool needs one.
+
+## Company skills
+
+Skills your workspace's owners and admins approve in the dashboard (Skills Repository) are synced into the repo you work in, so agents use them like local skills:
+
+```bash
+jubarteai skills sync      # write the enabled skills into .claude/skills and .agents/skills
+jubarteai skills status    # what is synced here, and what is in the way (offline)
+jubarteai skills clean     # remove only the folders this CLI synced
+```
+
+With hooks installed (`jubarteai init`), the session hooks sync in the background whenever the workspace's skill set changes; run `sync` yourself for a harness without hooks. Synced folders are listed in `.git/info/exclude`, carry a `.jubarteai-skill.json` marker, and a folder you made yourself with the same name is never overwritten. `list-skills` and `get-skill` give the same skills through the tools.
 
 ## Inbox
 

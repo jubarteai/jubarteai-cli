@@ -26,7 +26,7 @@ describe("timeline: rich", () => {
     const t = ui.timeline();
     t.open("JubarteAI installer");
     t.header("Project", "jubarteai  ~/Projects/aea/jubarteai");
-    t.header("Node", "v24.22.3");
+    t.header("Node", "v24.24.0");
     t.result(hooks, "Claude Code");
     t.result(failed, "Cursor");
     t.close({ ok: 9, skipped: 1, failed: 1 }, 14_200);
@@ -35,7 +35,7 @@ describe("timeline: rich", () => {
         "┌  JubarteAI installer",
         "│",
         "◇  Project   jubarteai  ~/Projects/aea/jubarteai",
-        "◇  Node      v24.22.3",
+        "◇  Node      v24.24.0",
         "◇  Claude Code  configured · Add the JubarteAI session hooks to ~/.claude/settings.json",
         "▲  Cursor       failed: could not write (symlink) · Add the JubarteAI session hooks to ~/.cursor/hooks.json",
         "│",

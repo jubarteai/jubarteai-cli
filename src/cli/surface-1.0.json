@@ -1,5 +1,12 @@
 {
   "commands": {
+    "ask-knowledge": {
+      "group": "tools",
+      "flags": {
+        "json": "json",
+        "question": "string"
+      }
+    },
     "call": {
       "group": "tools",
       "flags": {
@@ -37,6 +44,7 @@
       "group": "tools",
       "flags": {
         "branches": "string[]",
+        "departments": "string[]",
         "description": "string",
         "json": "json",
         "kind": "string",
@@ -69,6 +77,7 @@
         "paths": "string[]",
         "refs": "string[]",
         "repositories": "string[]",
+        "status": "string",
         "tickets": "string[]",
         "title": "string"
       }
@@ -79,6 +88,15 @@
         "id": "string",
         "json": "json",
         "name": "string"
+      }
+    },
+    "get-skill": {
+      "group": "tools",
+      "flags": {
+        "json": "json",
+        "manifest": "boolean",
+        "name": "string",
+        "path": "string"
       }
     },
     "hook": {
@@ -122,6 +140,12 @@
         "json": "json"
       }
     },
+    "list-departments": {
+      "group": "tools",
+      "flags": {
+        "json": "json"
+      }
+    },
     "list-knowledge-gaps": {
       "group": "tools",
       "flags": {
@@ -136,6 +160,13 @@
         "json": "json",
         "limit": "number",
         "status": "string"
+      }
+    },
+    "list-skills": {
+      "group": "tools",
+      "flags": {
+        "json": "json",
+        "repository": "string"
       }
     },
     "login": {
@@ -181,6 +212,16 @@
         "title": "string"
       }
     },
+    "retire-knowledge": {
+      "group": "tools",
+      "flags": {
+        "expected-updated-at": "string",
+        "id": "string",
+        "json": "json",
+        "reason": "string",
+        "restore": "boolean"
+      }
+    },
     "search-knowledge": {
       "group": "tools",
       "flags": {
@@ -194,6 +235,14 @@
         "query": "string",
         "refs": "string[]",
         "repositories": "string[]"
+      }
+    },
+    "skills": {
+      "group": "setup",
+      "flags": {
+        "background": "boolean",
+        "if-changed": "number",
+        "quiet": "boolean"
       }
     },
     "status": {
@@ -223,6 +272,7 @@
       "group": "tools",
       "flags": {
         "branches": "string[]",
+        "departments": "string[]",
         "description": "string",
         "expected-updated-at": "string",
         "id": "string",
@@ -246,15 +296,20 @@
     }
   },
   "aliases": {
+    "ask_knowledge": "ask-knowledge",
     "check_inbox": "check-inbox",
     "create_knowledge": "create-knowledge",
     "echo_current_task": "echo-current-task",
     "get_knowledge": "get-knowledge",
+    "get_skill": "get-skill",
     "list_agents": "list-agents",
+    "list_departments": "list-departments",
     "list_knowledge_gaps": "list-knowledge-gaps",
     "list_knowledge_merges": "list-knowledge-merges",
+    "list_skills": "list-skills",
     "message_agents": "message-agents",
     "resolve_knowledge_merge": "resolve-knowledge-merge",
+    "retire_knowledge": "retire-knowledge",
     "search_knowledge": "search-knowledge",
     "update_knowledge": "update-knowledge",
     "verify_knowledge": "verify-knowledge"

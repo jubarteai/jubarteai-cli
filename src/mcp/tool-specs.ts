@@ -1,4 +1,4 @@
-// Static specs of the 16 MCP tools, so `--help` works offline. They mirror the zod schemas in the app
+// Static specs of the 21 MCP tools, so `--help` works offline. They mirror the zod schemas in the app
 // (src/lib/mcp/tools/*.ts): same tool names and the same argument names. The app's drift guard
 // (e2e/cli-binary.spec.ts) compares toolSpecShape() with the live tools/list, so a tool or argument
 // added on the server fails there until this file follows. Enums, ranges and required-ness stay
@@ -40,6 +40,7 @@ function knowledgeWriteFlags(): ToolFlag[] {
     flag("tags", "string[]", "Keyword label (repeat for several)"),
     flag("kind", "string", `Entry kind: ${KINDS}`),
     flag("paths", "string[]", "Repo-relative file or folder the entry describes (repeat for several)"),
+    flag("departments", "string[]", "Department that can read the entry, by name (repeat for several; see list-departments). Company-wide: --json '{\"departments\":[]}'"),
     flag("metadata", "json", "Small object: status, supersedes, related_ids (JSON, @file or -)"),
   ];
 }
@@ -71,13 +72,14 @@ export const TOOL_SPECS: ToolSpec[] = [
     command: "echo-current-task",
     summary: "Broadcast what this agent is working on and see who overlaps",
     flags: [
-      flag("title", "string", "Task title"),
+      flag("title", "string", "Task title (required unless --status done)"),
       flag("description", "string", "Task description"),
       flag("tickets", "string[]", "Ticket id (repeat for several)"),
       flag("refs", "string[]", "Reference (repeat for several)"),
       flag("branches", "string[]", "Branch being worked on (repeat for several)"),
       flag("repositories", "string[]", "Repository slug (repeat for several)"),
       flag("paths", "string[]", "Repo-relative path being touched (repeat for several)"),
+      flag("status", "string", "in_progress (default) | done, which ends the current task and records nothing else"),
     ],
     needsAgent: true,
   },
@@ -108,6 +110,20 @@ export const TOOL_SPECS: ToolSpec[] = [
     needsAgent: true,
   },
   {
+    tool: "ask_knowledge",
+    command: "ask-knowledge",
+    summary: "Ask a question and get an answer from the knowledge you can read, with its sources",
+    flags: [flag("question", "string", "The question, in any language (at most 4000 characters; can take about 30 seconds)", { file: true })],
+    needsAgent: true,
+  },
+  {
+    tool: "list_departments",
+    command: "list-departments",
+    summary: "List the workspace's departments and which ones you are in",
+    flags: [],
+    needsAgent: true,
+  },
+  {
     tool: "create_knowledge",
     command: "create-knowledge",
     summary: "Save a new knowledge entry",
@@ -131,6 +147,18 @@ export const TOOL_SPECS: ToolSpec[] = [
     summary: "Confirm a knowledge entry is still true after re-checking it",
     flags: [
       flag("id", "string", "Entry id"),
+      flag("expected_updated_at", "string", "updated_at from get-knowledge: refuse if the entry changed since"),
+    ],
+    needsAgent: true,
+  },
+  {
+    tool: "retire_knowledge",
+    command: "retire-knowledge",
+    summary: "Take an entry that no longer applies out of search, with a reason (--restore undoes it)",
+    flags: [
+      flag("id", "string", "Entry id"),
+      flag("reason", "string", "Why it no longer applies (required unless --restore)"),
+      flag("restore", "boolean", "Put a retired entry back in use"),
       flag("expected_updated_at", "string", "updated_at from get-knowledge: refuse if the entry changed since"),
     ],
     needsAgent: true,
@@ -205,6 +233,24 @@ export const TOOL_SPECS: ToolSpec[] = [
       flag("title", "string", "Override the drafted title when approving"),
       flag("description", "string", "Override the drafted body when approving", { file: true }),
       flag("snooze_days", "number", "With snooze: days to park it (1-90, default 14)"),
+    ],
+    needsAgent: true,
+  },
+  {
+    tool: "list_skills",
+    command: "list-skills",
+    summary: "List the company skills enabled for you",
+    flags: [flag("repository", "string", "Repository name or remote URL: only skills scoped to it, plus the company-wide ones")],
+    needsAgent: true,
+  },
+  {
+    tool: "get_skill",
+    command: "get-skill",
+    summary: "Fetch an enabled company skill (SKILL.md, one file, or a manifest with download urls)",
+    flags: [
+      flag("name", "string", "Skill name"),
+      flag("path", "string", "A file inside the skill (default SKILL.md)"),
+      flag("manifest", "boolean", "Return every file's path, size, sha256 and a short-lived download url"),
     ],
     needsAgent: true,
   },

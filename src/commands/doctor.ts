@@ -165,7 +165,7 @@ function nodeCheck(): Check {
     id: "node",
     level: ok ? "ok" : "fail",
     label: "Node",
-    detail: ok ? `v${version}` : `v${version} is below what jubarteai needs. Install a current Node LTS (22.23.5, 24.22.3, 26.13.1 or newer)`,
+    detail: ok ? `v${version}` : `v${version} is below what jubarteai needs. Install a current Node LTS (22.24.0, 24.24.0, 26.15.0 or newer)`,
     data: { version, meets_floor: ok },
   };
 }
