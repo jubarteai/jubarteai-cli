@@ -9,6 +9,8 @@ describe("unattendedReason", () => {
     ["neither variable set", {}],
     ["interactive Claude Code", { CLAUDE_CODE_ENTRYPOINT: "cli", CLAUDE_CODE_SESSION_ATTENDED: "1" }],
     ["entrypoint cli alone", { CLAUDE_CODE_ENTRYPOINT: "cli" }],
+    ["the VS Code extension", { CLAUDE_CODE_ENTRYPOINT: "claude-vscode" }],
+    ["the desktop app", { CLAUDE_CODE_ENTRYPOINT: "claude-desktop", CLAUDE_CODE_SESSION_ATTENDED: "1" }],
     ["an empty entrypoint", { CLAUDE_CODE_ENTRYPOINT: "" }],
     ["attended alone", { CLAUDE_CODE_SESSION_ATTENDED: "1" }],
     ["a garbage ATTENDED value", { CLAUDE_CODE_SESSION_ATTENDED: "yes" }],
@@ -24,6 +26,7 @@ describe("unattendedReason", () => {
   it.each([
     ["the SDK entrypoint", { CLAUDE_CODE_ENTRYPOINT: "sdk-cli" }],
     ["any other entrypoint", { CLAUDE_CODE_ENTRYPOINT: "github-action" }],
+    ["the VS Code extension with nobody attending", { CLAUDE_CODE_ENTRYPOINT: "claude-vscode", CLAUDE_CODE_SESSION_ATTENDED: "0" }],
     ["ATTENDED=0", { CLAUDE_CODE_SESSION_ATTENDED: "0" }],
     ["ATTENDED=0 with entrypoint cli", { CLAUDE_CODE_ENTRYPOINT: "cli", CLAUDE_CODE_SESSION_ATTENDED: "0" }],
     ["the explicit opt-out on an interactive-looking session", { JUBARTEAI_UNATTENDED: "1", CLAUDE_CODE_ENTRYPOINT: "cli", CLAUDE_CODE_SESSION_ATTENDED: "1" }],

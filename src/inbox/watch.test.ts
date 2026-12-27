@@ -158,6 +158,21 @@ describe("runWatchSession", () => {
     expect(calls.length).toBeGreaterThan(1);
   });
 
+  it.each(["server", "network"] as const)("keeps polling while renewals fail (%s), so a message still wakes it before the expiry", async (kind) => {
+    const renewals = { failed: 0 };
+    // Nothing is pending until the second renewal has failed.
+    const watch = await watching(() => ({ body: { pending: renewals.failed >= 2 ? 1 : 0 } }));
+    const { clock, deps } = virtual({ minPollMs: 1_000 });
+    const extend: WatchDeps["extend"] = async () => {
+      renewals.failed += 1;
+      return { kind };
+    };
+    const result = await runWatchSession(watch.url, TOKEN, { expiresAtMs: T0 + 5 * 60_000, minutes: 5, startedAtMs: T0 }, { ...deps, extend }, never);
+    expect(result).toEqual({ kind: "pending", pending: 1 });
+    expect(renewals.failed).toBe(2);
+    expect(clock.t).toBeLessThan(T0 + 4 * 60_000);
+  });
+
   it("recovers after a failed renewal: a later one succeeds and the watch carries on", async () => {
     const watch = await watching((i) => ({ body: { pending: i >= 9 ? 2 : 0 } }));
     const { clock, deps } = virtual();

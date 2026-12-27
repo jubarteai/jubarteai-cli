@@ -5,6 +5,7 @@ import { closeSync, constants as fsConstants, lstatSync, mkdirSync, openSync, re
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { INBOX_SESSION_MAX_MS } from "../constants.js";
 import { watchLocksDir } from "../paths.js";
 import { isAgentId } from "../session/cache.js";
 
@@ -40,6 +41,11 @@ const MAX_LOCK_BYTES = 1024;
 const MALFORMED_GRACE_MS = 2_000;
 /** A leftover reclaim marker (its owner crashed mid-reclaim) is ignored once it is this old. */
 const RECLAIM_STALE_MS = 10_000;
+/**
+ * No watcher outlives the session limit, so a lock older than that (plus slack) was left by a killed process
+ * even when its pid is alive: the pid now belongs to another program.
+ */
+const LOCK_MAX_AGE_MS = INBOX_SESSION_MAX_MS + 60 * 60_000;
 const ATTEMPTS = 6;
 const RETRY_SLEEP_MS = 25;
 
@@ -112,6 +118,13 @@ function ageMs(path: string, now: number): number {
   }
 }
 
+/** Whether what `readHolder` found at `path` was left behind rather than held by a running watcher. */
+function isStale(path: string, holder: Holder, deps: Pick<LockDeps, "isAlive" | "now">): boolean {
+  const age = ageMs(path, deps.now());
+  if (holder === "malformed") return age > MALFORMED_GRACE_MS;
+  return !deps.isAlive(holder.pid) || age > LOCK_MAX_AGE_MS;
+}
+
 function tryCreate(path: string, pid: number, mode: LockMode, now: number): boolean {
   const fd = openSync(path, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, FILE_MODE);
   try {
@@ -124,7 +137,7 @@ function tryCreate(path: string, pid: number, mode: LockMode, now: number): bool
 
 /**
  * Takes the watcher lock for `agentId`, or says who holds it. A holder whose process is gone (or whose
- * file is unreadable and no longer fresh) is stale and is replaced, once, even when several processes race
+ * file is older than any watcher can be, or unreadable and no longer fresh) is stale and is replaced, once, even when several processes race
  * to do it: replacing goes through a second O_EXCL marker, so only one of them removes the stale file.
  */
 export async function acquireWatchLock(agentId: string, mode: LockMode, deps: LockDeps = DEFAULT_LOCK_DEPS): Promise<AcquireResult> {
@@ -159,9 +172,7 @@ export async function acquireWatchLock(agentId: string, mode: LockMode, deps: Lo
 
     const holder = readHolder(path);
     if (holder === null) continue; // released between our attempt and our read: try again
-    const stale =
-      holder === "malformed" ? ageMs(path, deps.now()) > MALFORMED_GRACE_MS : !deps.isAlive(holder.pid);
-    if (!stale) return holder === "malformed" ? { kind: "held", pid: 0, mode: "unknown" } : { kind: "held", pid: holder.pid, mode: holder.mode };
+    if (!isStale(path, holder, deps)) return holder === "malformed" ? { kind: "held", pid: 0, mode: "unknown" } : { kind: "held", pid: holder.pid, mode: holder.mode };
 
     // Stale: whoever creates the marker removes the file; the others wait a moment and look again.
     let marker: number;
@@ -183,9 +194,7 @@ export async function acquireWatchLock(agentId: string, mode: LockMode, deps: Lo
     try {
       // Re-read under the marker: another process may have replaced the stale file already.
       const again = readHolder(path);
-      const stillStale =
-        again !== null && (again === "malformed" ? ageMs(path, deps.now()) > MALFORMED_GRACE_MS : !deps.isAlive(again.pid));
-      if (stillStale) {
+      if (again !== null && isStale(path, again, deps)) {
         try {
           unlinkSync(path);
         } catch {
@@ -210,8 +219,7 @@ export async function acquireWatchLock(agentId: string, mode: LockMode, deps: Lo
  * hook uses it so it never asks an agent to arm a watcher that another process is already running.
  */
 export function isWatchLockHeld(agentId: string, deps: LockDeps = DEFAULT_LOCK_DEPS): boolean {
-  const holder = readHolder(join(deps.dir(), fileNameFor(agentId)));
-  if (holder === null) return false;
-  if (holder === "malformed") return ageMs(join(deps.dir(), fileNameFor(agentId)), deps.now()) <= MALFORMED_GRACE_MS;
-  return deps.isAlive(holder.pid);
+  const path = join(deps.dir(), fileNameFor(agentId));
+  const holder = readHolder(path);
+  return holder !== null && !isStale(path, holder, deps);
 }

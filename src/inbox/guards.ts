@@ -10,20 +10,23 @@ export const UNATTENDED_ENV = "JUBARTEAI_UNATTENDED";
 
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
 
+/** `CLAUDE_CODE_ENTRYPOINT` values of sessions a person sits at: the terminal, the VS Code extension, the desktop app. */
+const INTERACTIVE_ENTRYPOINTS: ReadonlySet<string> = new Set(["cli", "claude-vscode", "claude-desktop"]);
+
 /**
  * Why this process is an unattended run, or null when it looks interactive. Three signals, any of which counts:
  * `JUBARTEAI_UNATTENDED` set to a true value (`1`, `true`, `yes`, `on`: the explicit opt-out for an automated
  * runner, such as a pipeline or CI step, that drives a full `claude` session and so looks interactive to the
- * other two); Claude Code's `CLAUDE_CODE_ENTRYPOINT` (`cli` for an interactive session; anything else, e.g.
- * `sdk-cli`, is a programmatic run); and `CLAUDE_CODE_SESSION_ATTENDED` (`0` when nobody is at the keyboard).
- * The last two are undocumented, so this fails open: with none present, or with unrecognised values, the run
- * counts as interactive. The opt-out is the only way to tell an automated run that reports itself as an
+ * other two); Claude Code's `CLAUDE_CODE_ENTRYPOINT` when it names anything but an interactive session (see
+ * `INTERACTIVE_ENTRYPOINTS`; `sdk-cli`, `sdk-ts`, a GitHub Action or a value we don't know is a programmatic
+ * run); and `CLAUDE_CODE_SESSION_ATTENDED` (`0` when nobody is at the keyboard). The last two are
+ * undocumented: with neither present the run counts as interactive. The opt-out is the only way to tell an automated run that reports itself as an
  * interactive session; the skill's "interactive sessions only" rule covers the rest.
  */
 export function unattendedReason(env: NodeJS.ProcessEnv = process.env): "unattended" | null {
   if (TRUTHY.has((env[UNATTENDED_ENV] ?? "").trim().toLowerCase())) return "unattended";
   const entrypoint = env["CLAUDE_CODE_ENTRYPOINT"];
-  if (entrypoint !== undefined && entrypoint !== "" && entrypoint !== "cli") return "unattended";
+  if (entrypoint !== undefined && entrypoint !== "" && !INTERACTIVE_ENTRYPOINTS.has(entrypoint)) return "unattended";
   if (env["CLAUDE_CODE_SESSION_ATTENDED"] === "0") return "unattended";
   return null;
 }

@@ -188,6 +188,26 @@ describe("acquireWatchLock", () => {
   });
 });
 
+describe("a lock older than any watcher can be", () => {
+  const HOUR_MS = 60 * 60_000;
+  const age = (hours: number): void => {
+    const then = new Date(Date.now() - hours * HOUR_MS);
+    utimesSync(lockFile(AGENT_A), then, then);
+  };
+
+  it("is held at the 12-hour session limit, and left behind an hour later even though its pid is alive again", async () => {
+    const alive = new Set([111, 222]);
+    expect((await acquireWatchLock(AGENT_A, "session", deps(111, alive))).kind).toBe("acquired");
+    age(12.5);
+    expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(true);
+    expect((await acquireWatchLock(AGENT_A, "session", deps(222, alive))).kind).toBe("held");
+    age(13.5);
+    expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(false);
+    expect((await acquireWatchLock(AGENT_A, "session", deps(222, alive))).kind).toBe("acquired");
+    expect(JSON.parse(readFileSync(lockFile(AGENT_A), "utf8"))).toMatchObject({ pid: 222 });
+  });
+});
+
 describe("isWatchLockHeld", () => {
   it("is true while a live watcher holds the lock, false once it is released or its process is gone, and never changes anything", async () => {
     const alive = new Set([111]);

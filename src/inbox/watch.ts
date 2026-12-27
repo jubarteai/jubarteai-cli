@@ -221,11 +221,9 @@ export async function runWatchSession(
           return renewed;
         case "server":
         case "network":
-          // Retried on the next turn of the loop, until the watch itself runs out.
-          await deps.sleep(
-            Math.min(jittered(renewed.kind === "server" ? deps.retryAfterServerMs : deps.retryAfterNetworkMs), Math.max(0, endsAt - deps.now())),
-            stop,
-          );
+          // Retried after a pause, until the watch itself runs out. The current watch still works meanwhile, so
+          // the loop polls during the pause: a message must not wait for the renewal to recover.
+          renewNotBefore = deps.now() + jittered(renewed.kind === "server" ? deps.retryAfterServerMs : deps.retryAfterNetworkMs);
           break;
       }
       continue;
