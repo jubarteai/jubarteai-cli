@@ -71,6 +71,8 @@ export type FakeServer = {
    * ("not_found"), 401 invalid_or_expired_watch ("unauthorized") or 410 agent_disconnected ("gone").
    */
   extendMode: "ok" | "not_found" | "unauthorized" | "gone";
+  /** The agent's listening time is over: a watcher that says it can rest is told to. */
+  resting: boolean;
   /** The next call of this tool answers with `error` in its envelope. */
   failTool(tool: string, message: string): void;
   identity: Identity;
@@ -128,6 +130,7 @@ export async function startFakeServer(): Promise<FakeServer> {
     mcpMode: "ok" as FakeServer["mcpMode"],
     redirectTo: null as string | null,
     extendMode: "ok" as FakeServer["extendMode"],
+    resting: false,
   };
 
   const record = (req: IncomingMessage): Recorded => {
@@ -325,6 +328,7 @@ export async function startFakeServer(): Promise<FakeServer> {
     const header = req.headers.authorization ?? "";
     const agentId = header.startsWith("Bearer ") ? watchTokens.get(header.slice("Bearer ".length)) : undefined;
     if (agentId === undefined) return send(res, 401, { error: "invalid_or_expired_watch" });
+    if (state.resting && req.headers["x-jubarteai-watch"] === "rest") return send(res, 200, { pending: 0, resting: true, retry_after_seconds: 5 });
     const deadline = Date.now() + 5_000;
     const tick = (): void => {
       const pending = (inboxes.get(agentId) ?? []).length;
@@ -384,6 +388,12 @@ export async function startFakeServer(): Promise<FakeServer> {
     },
     set mcpMode(value) {
       state.mcpMode = value;
+    },
+    get resting() {
+      return state.resting;
+    },
+    set resting(value) {
+      state.resting = value;
     },
     get extendMode() {
       return state.extendMode;

@@ -1,9 +1,6 @@
 // Guards for a watcher that outlives one command: is this an interactive session (an unattended run must
 // not keep a watcher alive), and is the process that started it still there.
-import { INBOX_PARENT_CHECK_MS, INBOX_SESSION_MAX_MS } from "../constants.js";
-
-/** A session watch stops for good after this long (spec §3.4). */
-export const SESSION_MAX_MS = INBOX_SESSION_MAX_MS;
+import { INBOX_PARENT_CHECK_MS } from "../constants.js";
 
 /** The opt-out an automated runner sets for a session the harness reports as interactive (see `unattendedReason`). */
 export const UNATTENDED_ENV = "JUBARTEAI_UNATTENDED";

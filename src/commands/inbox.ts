@@ -160,7 +160,7 @@ async function watchWithSignals(
 
     const endsAt = Math.min(expires, startedAt + minutes * INBOX_MS_PER_MINUTE + INBOX_EXPIRY_SLACK_MS);
     const done: WatchResult | null = session
-      ? await runWatchSession(url, token, { expiresAtMs: endsAt, minutes, startedAtMs: startedAt }, deps, stopSignal)
+      ? await runWatchSession(url, token, { expiresAtMs: endsAt, minutes }, deps, stopSignal)
       : await watchUntilDone(url, token, endsAt, deps, stopSignal);
     if (done === null) return interrupted();
     line(ctx, done.kind === "pending" ? { pending: done.pending } : { stopped: done.reason });
@@ -212,7 +212,7 @@ export const inboxCommand: CommandDef = {
     {
       name: "session",
       type: "boolean",
-      description: "With --watch, for an interactive session: renew the watch shortly before it expires instead of ending, until the agent disconnects, the session is gone or 12 hours pass (not for unattended runs)",
+      description: "With --watch, for an interactive session: keep watching until a message arrives, the agent disconnects or the session is gone. How long the agent listens while idle is set on the JubarteAI dashboard (not for unattended runs)",
     },
   ],
   usage: `inbox [--wait <seconds>] | inbox --watch [--session] [--minutes <1-${INBOX_WATCH_MAX_MINUTES}>]`,

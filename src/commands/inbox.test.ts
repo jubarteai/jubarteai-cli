@@ -500,11 +500,19 @@ describe("inbox --watch --session", () => {
     expect(jsonLines(result.out)[1]).toEqual({ stopped: reason });
   });
 
-  it("a network error on the renewal is retried and the watch still ends expired if it never succeeds", async () => {
-    const { server } = await startWatchServer(pending(0), { expiresInMs: 250, extend: (_req, res) => void res.socket?.destroy() });
-    const result = await runWatch(["--watch", "--session"], { ...FAST, minPollMs: 30 });
+  it("a renewal that fails on the network is tried again, past the expiry, until the server answers", async () => {
+    let renewals = 0;
+    await startWatchServer(pending(0), {
+      expiresInMs: 100,
+      extend: (_req, res) => {
+        renewals += 1;
+        if (renewals <= 6) res.socket?.destroy();
+        else sendJson(res, 401, { error: "invalid_or_expired_watch" });
+      },
+    });
+    const result = await runWatch(["--watch", "--session"], { ...FAST, minPollMs: 30, retryAfterNetworkMs: 25 });
     expect(jsonLines(result.out)[1]).toEqual({ stopped: "expired" });
-    expect(server.requests.filter((r) => r.url === "/api/mcp/inbox-watch/extend").length).toBeGreaterThan(1);
+    expect(renewals).toBe(7);
   });
 
   it("stops {stopped:parent_gone}, exit 0, when the session that started it is gone", async () => {
@@ -623,11 +631,17 @@ describe("inbox --watch --session", () => {
     expect(readdirSync(unsafe)).toEqual([]);
   });
 
-  it("stops {stopped:session_limit} once the session limit has passed", async () => {
-    await startWatchServer(pending(0), { expiresInMs: 60_000, extend: (_req, res) => sendJson(res, 200, { expires_at: futureIso(60_000) }) });
-    const result = await runWatch(["--watch", "--session"], { ...FAST, minPollMs: 40, sessionMaxMs: 250 });
-    expect(result.code).toBe(0);
-    expect(jsonLines(result.out)[1]).toEqual({ stopped: "session_limit" });
+  it("rests while the server says the agent's listening time is over, printing nothing, until it is told to stop", async () => {
+    const { server } = await startWatchServer((_req, res) => sendJson(res, 200, { pending: 0, resting: true, retry_after_seconds: 300 }));
+    const signals = new EventEmitter();
+    const running = runWatch(["--watch", "--session"], { ...FAST, signals: signals as unknown as WatchDeps["signals"] });
+    await waitFor(() => server.requests.some((r) => r.method === "GET"));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(server.requests.filter((r) => r.method === "GET")).toHaveLength(1);
+    signals.emit("SIGINT");
+    const result = await running;
+    expect(result.code).toBe(130);
+    expect(jsonLines(result.out)[1]).toEqual({ stopped: "interrupted" });
   });
 
   it("SIGINT is still an interruption: exit 130", async () => {

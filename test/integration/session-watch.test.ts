@@ -1,5 +1,5 @@
 // `jubarteai inbox --watch --session` through the built binary against a fake server: it renews its watch through
-// the extend endpoint before the watch expires, falls back to the original expiry on an older server, stops on a
+// the extend endpoint before the watch expires, rests when the server says so, falls back to the original expiry on an older server, stops on a
 // disconnect, a vanished parent or an unattended run, and never runs twice for one agent. Real time: a watch is at
 // least one minute long, so the scenarios run side by side.
 import { describe, expect, test, vi } from "vitest";
@@ -80,6 +80,25 @@ describe.concurrent("inbox --watch --session (built binary)", () => {
     expect(result.stdout + result.stderr).not.toMatch(/jb[acw]_[A-Za-z0-9_-]{16,}/);
     // One check_inbox for the whole session (after the connect); the renewals never went through /api/mcp.
     expect(s.fake.toolCalls().filter((c) => c.name === "check_inbox")).toHaveLength(1);
+  }));
+
+  test("rests while the server says so, even with a message waiting, and wakes once the agent may listen again", async () => withScene(async (s) => {
+    s.fake.resting = true;
+    const watching = watcher(s);
+    let exited = false;
+    void watching.exit.then(() => (exited = true));
+    await watching.waitFor("stdout", /\n/);
+    const polls = () => s.fake.requests.filter((r) => r.path === "/api/mcp/inbox-watch").length;
+    await untilTrue(() => polls() > 0, 10_000, "the first question");
+    s.fake.enqueueMessage(s.agentId, "good morning");
+    await new Promise((r) => setTimeout(r, 10_000));
+    expect(exited).toBe(false);
+    // It asked once and left the server alone, whatever short pause the server named.
+    expect(polls()).toBe(1);
+
+    s.fake.resting = false;
+    await watching.waitFor("stdout", /"pending":1/, 60_000);
+    expect((await watching.exit).code).toBe(0);
   }));
 
   test("an older server (extend answers 404) ends {stopped:expired} at the original expiry", async () => withScene(async (s) => {

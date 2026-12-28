@@ -1,11 +1,11 @@
 // One CLI watcher per agent per machine (spec §3.3/§7: a second `inbox --watch` for the same agent would
 // rotate the first one's token, killing it and waking its agent for nothing). The lock is a file in a
 // per-user, per-boot directory, created with O_EXCL, that names the holder's pid. It never holds a token.
-import { closeSync, constants as fsConstants, lstatSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, constants as fsConstants, lstatSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { INBOX_SESSION_MAX_MS } from "../constants.js";
+import { INBOX_LOCK_BEAT_MS, INBOX_LOCK_LEGACY_MAX_AGE_MS, INBOX_LOCK_STALE_MS } from "../constants.js";
 import { watchLocksDir } from "../paths.js";
 import { isAgentId } from "../session/cache.js";
 
@@ -31,6 +31,8 @@ export type LockDeps = {
   sleep: (ms: number) => Promise<void>;
   /** Registers `release` to run when the process exits; returns the function that unregisters it. */
   onExit: (release: () => void) => () => void;
+  /** Runs `beat` every `ms` without keeping the process alive; returns the function that stops it. */
+  every: (beat: () => void, ms: number) => () => void;
 };
 
 const FILE_MODE = 0o600;
@@ -41,11 +43,6 @@ const MAX_LOCK_BYTES = 1024;
 const MALFORMED_GRACE_MS = 2_000;
 /** A leftover reclaim marker (its owner crashed mid-reclaim) is ignored once it is this old. */
 const RECLAIM_STALE_MS = 10_000;
-/**
- * No watcher outlives the session limit, so a lock older than that (plus slack) was left by a killed process
- * even when its pid is alive: the pid now belongs to another program.
- */
-const LOCK_MAX_AGE_MS = INBOX_SESSION_MAX_MS + 60 * 60_000;
 const ATTEMPTS = 6;
 const RETRY_SLEEP_MS = 25;
 
@@ -68,6 +65,11 @@ export const DEFAULT_LOCK_DEPS: LockDeps = {
   onExit: (release) => {
     process.on("exit", release);
     return () => process.off("exit", release);
+  },
+  every: (beat, ms) => {
+    const timer = setInterval(beat, ms);
+    timer.unref();
+    return () => clearInterval(timer);
   },
 };
 
@@ -93,7 +95,8 @@ function ensureDir(dir: string): string | null {
   }
 }
 
-type Holder = { pid: number; mode: string } | "malformed";
+/** `beats`: the holder freshens the file while it runs (1.5.0 and later). */
+type Holder = { pid: number; mode: string; beats: boolean } | "malformed";
 
 function readHolder(path: string): Holder | null {
   try {
@@ -104,7 +107,7 @@ function readHolder(path: string): Holder | null {
     const record = raw as Record<string, unknown>;
     const pid = record["pid"];
     if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid <= 0) return "malformed";
-    return { pid, mode: typeof record["mode"] === "string" ? record["mode"].slice(0, 16) : "unknown" };
+    return { pid, mode: typeof record["mode"] === "string" ? record["mode"].slice(0, 16) : "unknown", beats: record["beats"] === true };
   } catch (error) {
     return errnoCode(error) === "ENOENT" ? null : "malformed";
   }
@@ -118,17 +121,21 @@ function ageMs(path: string, now: number): number {
   }
 }
 
-/** Whether what `readHolder` found at `path` was left behind rather than held by a running watcher. */
+/**
+ * Whether what `readHolder` found at `path` was left behind rather than held by a running watcher. A living pid isn't
+ * enough: after a kill it can belong to another program. A watcher can run for days, so its age says nothing either; what
+ * tells is that a running one freshens its file (except for up to one beat after the computer wakes from sleep).
+ */
 function isStale(path: string, holder: Holder, deps: Pick<LockDeps, "isAlive" | "now">): boolean {
   const age = ageMs(path, deps.now());
   if (holder === "malformed") return age > MALFORMED_GRACE_MS;
-  return !deps.isAlive(holder.pid) || age > LOCK_MAX_AGE_MS;
+  return !deps.isAlive(holder.pid) || age > (holder.beats ? INBOX_LOCK_STALE_MS : INBOX_LOCK_LEGACY_MAX_AGE_MS);
 }
 
 function tryCreate(path: string, pid: number, mode: LockMode, now: number): boolean {
   const fd = openSync(path, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, FILE_MODE);
   try {
-    writeSync(fd, `${JSON.stringify({ pid, mode, started_at: new Date(now).toISOString() })}\n`);
+    writeSync(fd, `${JSON.stringify({ pid, mode, beats: true, started_at: new Date(now).toISOString() })}\n`);
   } finally {
     closeSync(fd);
   }
@@ -136,8 +143,7 @@ function tryCreate(path: string, pid: number, mode: LockMode, now: number): bool
 }
 
 /**
- * Takes the watcher lock for `agentId`, or says who holds it. A holder whose process is gone (or whose
- * file is older than any watcher can be, or unreadable and no longer fresh) is stale and is replaced, once, even when several processes race
+ * Takes the watcher lock for `agentId`, or says who holds it. A holder that `isStale` is replaced, once, even when several processes race
  * to do it: replacing goes through a second O_EXCL marker, so only one of them removes the stale file.
  */
 export async function acquireWatchLock(agentId: string, mode: LockMode, deps: LockDeps = DEFAULT_LOCK_DEPS): Promise<AcquireResult> {
@@ -151,12 +157,25 @@ export async function acquireWatchLock(agentId: string, mode: LockMode, deps: Lo
       tryCreate(path, deps.pid, mode, deps.now());
       let released = false;
       let unregister: () => void = () => undefined;
+      const isOurs = (): boolean => {
+        const holder = readHolder(path);
+        return holder !== null && holder !== "malformed" && holder.pid === deps.pid;
+      };
+      const stopBeats = deps.every(() => {
+        if (!isOurs()) return;
+        try {
+          const seconds = deps.now() / 1000;
+          utimesSync(path, seconds, seconds);
+        } catch {
+          // Gone or not writable: the lock only prevents waste.
+        }
+      }, INBOX_LOCK_BEAT_MS);
       const release = (): void => {
         if (released) return;
         released = true;
+        stopBeats();
         unregister();
-        const holder = readHolder(path);
-        if (holder !== null && holder !== "malformed" && holder.pid === deps.pid) {
+        if (isOurs()) {
           try {
             unlinkSync(path);
           } catch {
