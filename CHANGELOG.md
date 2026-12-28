@@ -36,6 +36,10 @@ An idle agent keeps listening for as long as its person wants, days included.
 - With no network it keeps trying, at most once a minute, instead of ending at its expiry. It ends with `{"stopped":"expired"}` only when the server can't extend the watch or won't revive it.
 - The one-watcher-per-agent lock is freshened while its watcher runs, so one left behind by a killed watcher never blocks a new one for more than five minutes (it could for 13 hours when another program had taken over its process id).
 
+### Fixed
+
+- **A renewal that failed no longer ends the watch.** After one, `inbox --watch --session` (1.4.0) could stop with `jubarteai: unexpected error.` and exit code 1, so the agent stopped listening. It now keeps listening and tries the renewal again.
+
 ### Notes
 
 - A server without this feature never answers that an agent rests, so the watcher listens until the session ends.

@@ -113,7 +113,8 @@ function restDelayMs(seconds: unknown): number {
 }
 
 export async function pollOnce(url: URL, token: string, timeoutMs: number, stop: AbortSignal, options: { rest?: boolean } = {}): Promise<Poll> {
-  const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), stop]);
+  // Whole milliseconds: a jittered retry pause makes the limit a fraction, which AbortSignal.timeout() throws on.
+  const signal = AbortSignal.any([AbortSignal.timeout(Math.ceil(timeoutMs)), stop]);
   try {
     const response = await fetch(url, {
       method: "GET",
