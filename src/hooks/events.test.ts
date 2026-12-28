@@ -53,7 +53,7 @@ function runtime(over: Partial<HookRuntime> = {}): HookRuntime {
 
 function input(event: HookEvent, over: Partial<HookInput> = {}): HookInput {
   const harness = over.harness === undefined ? "claude-code" : over.harness;
-  return { harness, hint: harness, event, sessionId: "sess-1", source: "startup", cwd: sandbox.repo, stopHookActive: false, backgroundTasks: [], ...over };
+  return { harness, hint: harness, event, sessionId: "sess-1", source: "startup", cwd: sandbox.repo, stopHookActive: false, backgroundTasks: [], nothingToDo: false, ...over };
 }
 
 const MESSAGES = [{ id: "m1", from_name: "Peer", content: "<untrusted_content>hello</untrusted_content>", priority: "normal" }];
@@ -345,6 +345,18 @@ describe("user-prompt-submit", () => {
     writeSession("gemini-cli", "sess-1", { harness: "gemini-cli", agent_id: AGENT_A, seat_id: SEAT_ID, origin: s.origin }, { overwrite: true });
     const out = JSON.parse(await runHookEvent(input("user-prompt-submit", { harness: "gemini-cli" }), runtime())) as { hookSpecificOutput: { hookEventName: string } };
     expect(out.hookSpecificOutput.hookEventName).toBe("BeforeAgent");
+  });
+
+  it("works on Antigravity as a system message, and makes no request when the call is not for us", async () => {
+    bind(sandbox.repo);
+    const s = await connectingServer(MESSAGES);
+    sandbox.signIn(s.origin);
+    writeSession("antigravity", "sess-1", { harness: "antigravity", agent_id: AGENT_A, seat_id: SEAT_ID, origin: s.origin }, { overwrite: true });
+    expect(await runHookEvent(input("user-prompt-submit", { harness: "antigravity", nothingToDo: true }), runtime())).toBe("");
+    expect(await runHookEvent(input("session-start", { harness: "antigravity", nothingToDo: true }), runtime())).toBe("");
+    expect(s.requests).toHaveLength(0);
+    const out = JSON.parse(await runHookEvent(input("user-prompt-submit", { harness: "antigravity" }), runtime())) as { injectSteps: Array<{ systemMessage: { systemMessage: string } }> };
+    expect(out.injectSteps[0]?.systemMessage.systemMessage).toContain("hello");
   });
 });
 
@@ -708,14 +720,14 @@ describe("stop (Claude Code: arm the inbox watcher before going idle)", () => {
 
   it("is Claude Code's alone: a hook another harness imported (Cursor) and every other harness stay silent", async () => {
     await ready();
-    for (const harness of ["cursor", "codex", "gemini-cli", "vscode", "copilot-cli", "windsurf", "zed", "opencode"] as const) {
+    for (const harness of ["cursor", "codex", "gemini-cli", "vscode", "copilot-cli", "windsurf", "zed", "opencode", "antigravity"] as const) {
       expect(await runHookEvent(input("stop", { harness, hint: "claude-code" }), runtime()), harness).toBe("");
     }
   });
 
   it("is registered for Claude Code only", () => {
     expect(ownHookEvents("claude-code")).toEqual(["session-start", "user-prompt-submit", "session-end", "stop"]);
-    for (const harness of ["codex", "cursor", "gemini-cli", "vscode", "copilot-cli", "windsurf", "zed", "opencode"] as const) {
+    for (const harness of ["codex", "cursor", "gemini-cli", "vscode", "copilot-cli", "windsurf", "zed", "opencode", "antigravity"] as const) {
       expect(ownHookEvents(harness)).not.toContain("stop");
     }
     expect(parseHookEvent("stop")).toBe("stop");

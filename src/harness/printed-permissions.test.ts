@@ -52,6 +52,7 @@ async function printedPermissions(): Promise<ManualInstructions[]> {
   commented(".config", "Code", "User", "settings.json");
   commented(".config", "zed", "settings.json");
   commented(".gemini", "settings.json");
+  commented(".gemini", "antigravity-cli", "settings.json");
   await collect(ctx({ which: (c) => (c === "code" ? "/usr/bin/code" : null) }));
   return out;
 }
@@ -60,6 +61,7 @@ async function printedPermissions(): Promise<ManualInstructions[]> {
 const ALLOW_RULES: readonly RegExp[] = [
   /--allow-tool='shell\(jubarteai ([^)':]+)\)'/g,
   /run_shell_command\(jubarteai ([^)]+)\)/g,
+  /(?<![a-z_])command\(jubarteai ([^)]+)\)/g,
   /"resource": "jubarteai ([^"*]+)\*"/g,
   /"jubarteai ([^"*]+)\*": "allow"/g,
 ];
@@ -74,6 +76,7 @@ const BROAD_RULES: readonly string[] = [
   "Bash(jubarteai *)",
   "PowerShell(jubarteai *)",
   "run_shell_command(jubarteai)",
+  "command(jubarteai)",
   '"jubarteai *"',
   '"jubarteai": true',
   "^jubarteai\\\\b",
@@ -124,6 +127,10 @@ const MATCHERS: Partial<Record<HarnessId, (entry: string, line: string) => boole
     const command = inside(entry, "run_shell_command");
     return entry === "run_shell_command" || (command !== null && wordPrefix(command, line));
   },
+  antigravity: (entry, line) => {
+    const command = inside(entry, "command");
+    return command !== null && (command === "*" || wordPrefix(command, line));
+  },
   opencode: (entry, line) => globMatches(entry, line),
   windsurf: (entry, line) => line.startsWith(entry),
 };
@@ -153,7 +160,7 @@ function printedIn(text: string, entry: string): boolean {
 describe("printed permission rules", () => {
   it("come from every adapter that prints one", async () => {
     const harnesses = new Set<HarnessId>((await printedPermissions()).map((m) => m.harness));
-    for (const id of ["claude-code", "cursor", "vscode", "windsurf", "zed", "gemini-cli", "opencode", "copilot-cli"] as const) expect(harnesses.has(id), id).toBe(true);
+    for (const id of ["claude-code", "cursor", "vscode", "windsurf", "zed", "gemini-cli", "opencode", "copilot-cli", "antigravity"] as const) expect(harnesses.has(id), id).toBe(true);
   });
 
   it("declare every entry they tell the person to add, each one printed in the lines", async () => {

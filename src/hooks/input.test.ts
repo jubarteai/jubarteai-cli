@@ -21,6 +21,7 @@ describe("parseHookInput", () => {
       cwd: CWD,
       stopHookActive: false,
       backgroundTasks: [],
+      nothingToDo: false,
     });
   });
 
@@ -61,7 +62,7 @@ describe("parseHookInput", () => {
 
   it("returns nulls, never throws, for malformed or non-object stdin", () => {
     for (const raw of ["", "not json", "[1,2]", "null", "\"s\"", "{"]) {
-      expect(parse(raw)).toEqual({ harness: "claude-code", hint: "claude-code", event: "session-start", sessionId: null, source: null, cwd: FALLBACK, stopHookActive: false, backgroundTasks: [] });
+      expect(parse(raw)).toEqual({ harness: "claude-code", hint: "claude-code", event: "session-start", sessionId: null, source: null, cwd: FALLBACK, stopHookActive: false, backgroundTasks: [], nothingToDo: false });
     }
   });
 });
@@ -86,6 +87,22 @@ describe("harness detection (spec §6.3)", () => {
   it("lets DEVIN_PROJECT_DIR win over the hint (Devin is the Windsurf product)", () => {
     expect(parse({ session_id: "s" }, "claude-code", { DEVIN_PROJECT_DIR: "/p" }).harness).toBe("windsurf");
     expect(parse({ session_id: "s" }, "claude-code", { DEVIN_PROJECT_DIR: "" }).harness).toBe("claude-code");
+  });
+
+  describe("Antigravity", () => {
+    const payload = { conversationId: "conv-1", rootConversationId: "conv-1", workspacePaths: [CWD], hookEventName: "PreInvocation" };
+
+    it("is told by its stdin shape, also under a Claude Code hint (its plugin import converts those hooks)", () => {
+      expect(parse(payload, "claude-code")).toMatchObject({ harness: "antigravity", hint: "claude-code", sessionId: "conv-1", cwd: CWD, nothingToDo: false });
+      expect(parse({ conversationId: "c" }, "claude-code").harness).toBe("claude-code");
+    });
+
+    it("has nothing to do after a turn's first model call, and for a subagent", () => {
+      expect(parse({ ...payload, invocationNum: 0 }, "antigravity").nothingToDo).toBe(false);
+      expect(parse({ ...payload, invocationNum: 1 }, "antigravity").nothingToDo).toBe(true);
+      expect(parse({ ...payload, conversationId: "child" }, "antigravity").nothingToDo).toBe(true);
+      expect(parse({ session_id: "s", invocationNum: 3 }, "claude-code").nothingToDo).toBe(false);
+    });
   });
 
   it("falls back to the harness of the session variable, then to null", () => {

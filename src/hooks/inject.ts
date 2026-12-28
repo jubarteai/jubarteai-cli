@@ -39,6 +39,7 @@ export function injectionSupported(harness: HarnessId, event: HookEvent): boolea
     case "claude-code":
     case "codex":
     case "gemini-cli":
+    case "antigravity":
       return true;
     case "cursor":
     case "vscode":
@@ -54,7 +55,8 @@ export function injectionSupported(harness: HarnessId, event: HookEvent): boolea
 /**
  * The exact bytes to write to stdout for `text` on this harness, or "" when the harness has no
  * injection for this event (or `text` is empty). Claude Code and Codex read plain stdout; Gemini CLI
- * accepts only its `hookSpecificOutput` JSON; Cursor and VS Code/Copilot CLI have their own field.
+ * accepts only its `hookSpecificOutput` JSON; Cursor and VS Code/Copilot CLI have their own field;
+ * Antigravity takes steps to add to the conversation, and shows a `systemMessage` step to the model as one.
  */
 export function formatInjection(harness: HarnessId, event: HookEvent, text: string): string {
   if (text === "" || !injectionSupported(harness, event)) return "";
@@ -69,6 +71,8 @@ export function formatInjection(harness: HarnessId, event: HookEvent, text: stri
           additionalContext: text,
         },
       })}\n`;
+    case "antigravity":
+      return `${JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] })}\n`;
     case "cursor":
       return `${JSON.stringify({ additional_context: text })}\n`;
     case "vscode":

@@ -456,8 +456,11 @@ describe("doctor: harnesses, skill and AGENTS.md", () => {
       writeFileSync(join(sandbox, ".cursor", "hooks.json"), JSON.stringify({ hooks: { sessionStart: [{ command: command("session-start", "cursor") }] } }));
       writeFileSync(join(sandbox, ".gemini", "settings.json"), JSON.stringify({ hooks: { SessionStart: [{ matcher: "", hooks: [{ name: "x", type: "command", command: command("session-start", "gemini-cli") }] }] } }));
       writeFileSync(join(sandbox, ".copilot", "hooks", "jubarteai.json"), JSON.stringify({ hooks: { sessionStart: [{ type: "command", command: command("session-start", "copilot-cli") }] } }));
+      mkdirSync(join(sandbox, ".gemini", "antigravity-cli"));
+      mkdirSync(join(sandbox, ".gemini", "config"));
+      writeFileSync(join(sandbox, ".gemini", "config", "hooks.json"), JSON.stringify({ jubarteai: { SessionStart: [{ type: "command", command: command("session-start", "antigravity") }] } }));
       const { report } = await runJson();
-      for (const id of ["codex", "cursor", "gemini-cli", "copilot-cli"]) {
+      for (const id of ["codex", "cursor", "gemini-cli", "copilot-cli", "antigravity"]) {
         expect(check(report, `hook_commands:${id}`).level).toBe("warn");
         expect(check(report, `hook_commands:${id}`).detail).toContain(`missing ${gone}`);
       }

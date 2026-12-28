@@ -1,4 +1,5 @@
 // Every harness adapter, in the order of spec §9.
+import { antigravityAdapter } from "./antigravity.js";
 import { claudeCodeAdapter } from "./claude-code.js";
 import { codexAdapter } from "./codex.js";
 import { copilotCliAdapter } from "./copilot-cli.js";
@@ -20,4 +21,5 @@ export const ADAPTERS: readonly HarnessAdapter[] = [
   geminiCliAdapter,
   opencodeAdapter,
   copilotCliAdapter,
+  antigravityAdapter,
 ];

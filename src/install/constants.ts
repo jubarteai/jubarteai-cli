@@ -29,7 +29,7 @@ export const SKILL_NAME = "jubarteai";
  * (`add <dir> -a <id> -y` and `add <dir> -g -a <id> -y`), and reading where SKILL.md landed. The agent ids and
  * project dirs match the package's own table (`docs/agents.md`, P2 finding 9). The global dirs follow what
  * the CLI writes, not that table: for every agent whose project dir is `.agents/skills` (cursor, github-copilot,
- * codex, zed, gemini-cli, opencode, universal) a global install goes to the shared `~/.agents/skills`, never to
+ * codex, zed, gemini-cli, opencode, antigravity, universal) a global install goes to the shared `~/.agents/skills`, never to
  * the agent's own folder the table lists (`~/.cursor/skills`, `~/.copilot/skills`, `~/.gemini/skills`,
  * `~/.config/opencode/skills`). That is what the app's old table said (spike S1b), so it matches the old values
  * for cursor and github-copilot and the doc table was the stale side. windsurf and claude-code have their own dirs.
@@ -44,6 +44,8 @@ export const SKILL_AGENT_DIRS: Readonly<Record<string, { project: string; global
   zed: { project: ".agents/skills", global: ".agents/skills" },
   "gemini-cli": { project: ".agents/skills", global: ".agents/skills" },
   opencode: { project: ".agents/skills", global: ".agents/skills" },
+  // Observed on 2026-12-28, the same way.
+  antigravity: { project: ".agents/skills", global: ".agents/skills" },
   universal: { project: ".agents/skills", global: ".agents/skills" },
 };
 

@@ -10,7 +10,7 @@ function adapter(id: HarnessId): HarnessAdapter | undefined {
 
 describe("the adapter registry", () => {
   it("has one adapter per harness id, in the order of spec §9", () => {
-    expect(ADAPTERS.map((a) => a.id)).toEqual(["claude-code", "codex", "cursor", "vscode", "windsurf", "zed", "gemini-cli", "opencode", "copilot-cli"]);
+    expect(ADAPTERS.map((a) => a.id)).toEqual(["claude-code", "codex", "cursor", "vscode", "windsurf", "zed", "gemini-cli", "opencode", "copilot-cli", "antigravity"]);
     expect(ADAPTERS.map((a) => a.id)).toEqual([...HARNESS_IDS]);
   });
 
@@ -31,13 +31,14 @@ describe("the adapter registry", () => {
   it("only Cursor, VS Code and Copilot CLI lack per-prompt injection among the verified ones (spec §9 notes)", () => {
     const without = ADAPTERS.filter((a) => !a.promptInjection).map((a) => a.id);
     for (const id of ["cursor", "vscode", "copilot-cli"] as const) expect(without).toContain(id);
-    for (const id of ["claude-code", "codex", "gemini-cli"] as const) expect(without).not.toContain(id);
+    for (const id of ["claude-code", "codex", "gemini-cli", "antigravity"] as const) expect(without).not.toContain(id);
   });
 
   it("the skills agent ids are the ones skills@1.7.4 knows (P2 §1)", () => {
     expect(adapter("claude-code")?.skillAgent).toBe("claude-code");
     expect(adapter("codex")?.skillAgent).toBe("codex");
     expect(adapter("copilot-cli")?.skillAgent).toBe("github-copilot");
+    expect(adapter("antigravity")?.skillAgent).toBe("antigravity");
     expect(adapter("vscode")?.skillAgent).toBe("github-copilot");
   });
 });

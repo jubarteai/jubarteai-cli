@@ -2,6 +2,25 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.6.0
+
+Google Antigravity (the app, the IDE and the `agy` command) is a supported harness.
+
+### Added
+
+- **`init` sets up Antigravity**: the skill, the session hooks in `~/.gemini/config/hooks.json` and, when `agy` is installed, a permission entry for each tool command in `~/.gemini/antigravity-cli/settings.json` (never for `login`, `logout`, `link`, `init`, `update` or `uninstall`). In the app, in the IDE and on Windows the permission is printed for you to add. `doctor`, `update`, `uninstall` and the MCP cleanup know it too, and `--skip-harness antigravity` leaves it out.
+- **One agent per Antigravity conversation**: it is connected when the conversation starts, kept when you resume it, found by the commands the agent runs without `--agent`, and gets its messages at the start of each turn. Subagents get none of their own.
+- The commands that need a person (`login`, `link`, `init` and the others) refuse to run in an Antigravity agent's shell.
+
+### Changed
+
+- Gemini CLI is no longer detected just because `~/.gemini` exists when only Antigravity uses that folder.
+
+### Notes
+
+- Antigravity has no event for the end of a session, so a closed conversation's agent goes idle and then drops out of the lists; it isn't disconnected at once.
+- Restart Antigravity, or start a new conversation, after `init`.
+
 ## 1.5.0
 
 An idle agent keeps listening for as long as its person wants, days included.

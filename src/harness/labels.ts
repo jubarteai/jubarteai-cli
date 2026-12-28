@@ -11,4 +11,5 @@ export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
   "gemini-cli": "Gemini CLI",
   opencode: "OpenCode",
   "copilot-cli": "Copilot CLI",
+  antigravity: "Antigravity",
 };

@@ -54,7 +54,7 @@ Run from your home folder or `/`, `init` does the global steps only (no binding,
 | `--keep-mcp` | Keep the `jubarteai` MCP entries in your editors' configs. |
 | `--no-hooks` | Do not add the session hooks. |
 | `--no-permissions` | Do not add the permission rule. |
-| `--skip-harness <id>` | Leave a harness out entirely (repeat for several): `claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `zed`, `gemini-cli`, `opencode`, `copilot-cli`. |
+| `--skip-harness <id>` | Leave a harness out entirely (repeat for several): `claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `zed`, `gemini-cli`, `opencode`, `copilot-cli`, `antigravity`. |
 | `--show-changes` | Print the exact entries to be written before asking. |
 | `--plain`, `--verbose` | Output modes, see below. |
 | `--yes` | Accept every default, including the sensitive writes. |
@@ -74,6 +74,7 @@ Every harness gets the skill, the AGENTS.md section and `--agent` support. Beyon
 | Zed | `settings.json`: `agent.tool_permissions.tools.terminal.always_allow`, a pattern naming the tool commands (printed when the file has comments) | Printed instructions (Zed has no hook API) | Zed `settings.json`, `.zed/settings.json` |
 | Gemini CLI | `~/.gemini/settings.json`: `tools.allowed` `run_shell_command(jubarteai <command>)` for each tool command and `--help`/`--version` | `~/.gemini/settings.json`: session start, each prompt, session end | - |
 | OpenCode | Its config, in the format of the installed major version (1 or 2); printed when the version is unknown | Printed instructions | - |
+| Google Antigravity (app, IDE, CLI) | With the CLI (`agy`) installed: `~/.gemini/antigravity-cli/settings.json`, `permissions.allow` `command(jubarteai <command>)` for each tool command and `--help`/`--version`. Printed for the app and the IDE, which keep their rules in their own settings, and on Windows | `~/.gemini/config/hooks.json`, shared by the three: session start and the first model call of each turn. Antigravity has no session-end event, so a closed conversation's agent goes idle instead of disconnecting | `~/.gemini/config/mcp_config.json`, `.agents/mcp_config.json` |
 
 Cursor, VS Code and Copilot CLI can inject the agent's identity and inbox at session start but not before each prompt, so the per-turn inbox check stays a duty in the skill and AGENTS.md section there. A config file that has comments, is hard-linked, belongs to someone else or is a symlink leaving your home folder is reported and never edited.
 

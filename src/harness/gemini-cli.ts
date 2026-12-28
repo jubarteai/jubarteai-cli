@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { HOOK_REGISTERED_TIMEOUT_S } from "../constants.js";
 import { editJsonFile, readJsonObject, type JsonEditResult } from "../safe-edit/json-edit.js";
 import { harnessGroup } from "../safe-edit/plan.js";
+import { onlyAntigravityUsesGeminiDir } from "./antigravity.js";
 import { jsonRemovalStep, removeFromStringList, removeNestedHooks } from "./uninstall.js";
 import type { PlanStep, StepResult } from "../safe-edit/plan.js";
 import { AGENT_RULE_WORDS, PERSON_COMMAND_LIST } from "./agent-commands.js";
@@ -235,7 +236,8 @@ export const geminiCliAdapter: HarnessAdapter = {
   },
 
   async detect(env: DetectEnv): Promise<boolean> {
-    return env.which("gemini") !== null || existsSync(geminiDir(env.home));
+    // Antigravity keeps its files in ~/.gemini too: a folder only it uses doesn't mean Gemini CLI is here.
+    return env.which("gemini") !== null || (existsSync(geminiDir(env.home)) && !onlyAntigravityUsesGeminiDir(env.home));
   },
 
   async permission(ctx: InitCtx): Promise<PlanStep | ManualInstructions | null> {

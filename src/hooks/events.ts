@@ -8,6 +8,7 @@ import type { ResolvedSeat } from "../auth/resolve-seat.js";
 import { findBinding } from "../binding/binding.js";
 import { gitTop, linkedWorktree, originSlug } from "../git/layout.js";
 import type { Binding } from "../binding/binding.js";
+import { ANTIGRAVITY_HOOKS_KEY } from "../harness/antigravity.js";
 import { isOurHookCommand, settingsPath as claudeSettingsPath } from "../harness/claude-code.js";
 import { codexHome } from "../harness/mcp-cleanup.js";
 import type { Envelope } from "../mcp/client.js";
@@ -58,6 +59,8 @@ const OWN_HOOKS: Readonly<Record<HarnessId, { hint: HarnessId; keys: Partial<Rec
   // One file serves VS Code and Copilot CLI; its commands carry --harness vscode.
   vscode: { hint: "vscode", keys: { "session-start": "sessionStart", "session-end": "sessionEnd" } },
   "copilot-cli": { hint: "vscode", keys: { "session-start": "sessionStart", "session-end": "sessionEnd" } },
+  // PreInvocation runs before every model call; only a turn's first one does anything (HookInput.nothingToDo). No session-end event.
+  antigravity: { hint: "antigravity", keys: { "session-start": "SessionStart", "user-prompt-submit": "PreInvocation" } },
   windsurf: null,
   zed: null,
   opencode: null,
@@ -79,12 +82,19 @@ export function ownHookFile(harness: HarnessId, home: string, env: NodeJS.Proces
       return join(home, ".cursor", "hooks.json");
     case "gemini-cli":
       return join(home, ".gemini", "settings.json");
+    case "antigravity":
+      return join(home, ".gemini", "config", "hooks.json");
     case "vscode":
     case "copilot-cli":
       return join(absoluteEnvDir(env, "COPILOT_HOME") ?? join(home, ".copilot"), "hooks", "jubarteai.json");
     default:
       return null;
   }
+}
+
+/** The part of a harness's hook file its events sit in: `hooks`, or our named set in Antigravity's. */
+export function ownHooksSection(harness: HarnessId, doc: Record<string, unknown>): unknown {
+  return doc[harness === "antigravity" ? ANTIGRAVITY_HOOKS_KEY : "hooks"];
 }
 
 /** Every string under a `command` key anywhere in `value` (the harnesses nest hook entries differently). */
@@ -109,7 +119,7 @@ export function ownHookCommands(harness: HarnessId, event: HookEvent, home: stri
   try {
     const read = readJsonObject(file);
     if (read.status !== "ok") return [];
-    const hooks = read.doc["hooks"];
+    const hooks = ownHooksSection(harness, read.doc);
     if (!isRecord(hooks)) return [];
     return commandStrings(hooks[key]).filter((command) => isOurHookCommand(command, event, own.hint));
   } catch {
@@ -221,7 +231,9 @@ function cachedAgent(harness: HarnessId, sessionId: string | null, seat: Resolve
 type Handled = { harness: HarnessId; input: HookInput; seat: ResolvedSeat; binding: Binding; runtime: HookRuntime };
 
 async function sessionStart({ harness, input, seat, binding, runtime }: Handled): Promise<string> {
-  const reuse = input.source !== null && REUSE_SOURCES.includes(input.source) ? cachedAgent(harness, input.sessionId, seat) : null;
+  // Antigravity names no source and starts a conversation once, so a cached agent is this conversation's own.
+  const resumed = harness === "antigravity" || (input.source !== null && REUSE_SOURCES.includes(input.source));
+  const reuse = resumed ? cachedAgent(harness, input.sessionId, seat) : null;
   if (reuse !== null) {
     // Resume/compact: no network call. Only flush what a background sync left for the agent.
     const lines = skillsHookLines({ cwd: input.cwd, bindingRoot: binding.inheritedFrom ?? binding.root, seat, agentId: null, revision: undefined });
@@ -319,7 +331,7 @@ function stopEvent({ harness, input, seat, runtime }: Handled): string {
  */
 export async function runHookEvent(input: HookInput, runtime: HookRuntime): Promise<string> {
   const harness = input.harness;
-  if (harness === null) return "";
+  if (harness === null || input.nothingToDo) return "";
   // Another harness's hook running here (Claude Code's, imported by Cursor) defers only to a hook of this harness's own
   // that is really registered: Cursor installed after init, or its hooks declined, leaves this one to do the work.
   if (input.hint !== null && input.hint !== harness && ownHookRegistered(harness, input.event, homeDir(), process.env)) return "";
