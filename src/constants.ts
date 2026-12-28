@@ -56,8 +56,19 @@ export const INBOX_EXTEND_SUFFIX = "/extend";
 export const INBOX_EXTEND_TIMEOUT_MS = 10_000;
 /** A session watch renews this long before it expires, so a retry or two fit before the old expiry (or half the window, if shorter). */
 export const INBOX_RENEW_AHEAD_MS = 120_000;
-/** A session watch stops for good after this long, whatever the server says. */
-export const INBOX_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
+/** Tells the server this watcher knows how to rest: once the agent's listening time is over it is told to ask again later. */
+export const INBOX_WATCH_MODE_HEADER = "x-jubarteai-watch";
+export const INBOX_WATCH_MODE_REST = "rest";
+/** Bounds on how long a resting watcher waits before it asks again, whatever the server says. */
+export const INBOX_REST_MIN_MS = 30_000;
+export const INBOX_REST_MAX_MS = 15 * 60_000;
+/** A session watch doubles its retry delay after each failure in a row, up to this: a computer can be offline for hours. */
+export const INBOX_SESSION_RETRY_MAX_MS = 60_000;
+/** How often a running watcher freshens its lock file, and how old an unfreshened one may get before it counts as left behind. */
+export const INBOX_LOCK_BEAT_MS = 15_000;
+export const INBOX_LOCK_STALE_MS = 5 * 60_000;
+/** Watchers before 1.5.0 never freshened their lock, but none ran longer than 12 hours (plus slack). */
+export const INBOX_LOCK_LEGACY_MAX_AGE_MS = 13 * 60 * 60_000;
 /** How often a session watch checks that the process that started it is still there. */
 export const INBOX_PARENT_CHECK_MS = 15_000;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { INBOX_PARENT_CHECK_MS, INBOX_SESSION_MAX_MS } from "../constants.js";
-import { SESSION_MAX_MS, unattendedReason, watchParent } from "./guards.js";
+import { INBOX_PARENT_CHECK_MS } from "../constants.js";
+import { unattendedReason, watchParent } from "./guards.js";
 import type { ParentWatchDeps } from "./guards.js";
 
 describe("unattendedReason", () => {
@@ -35,13 +35,6 @@ describe("unattendedReason", () => {
     ["the opt-out spelled on", { JUBARTEAI_UNATTENDED: "on" }],
   ])("is unattended for %s", (_label, env) => {
     expect(unattendedReason(env as NodeJS.ProcessEnv)).toBe("unattended");
-  });
-});
-
-describe("session limit", () => {
-  it("is 12 hours", () => {
-    expect(SESSION_MAX_MS).toBe(12 * 60 * 60 * 1000);
-    expect(INBOX_SESSION_MAX_MS).toBe(SESSION_MAX_MS);
   });
 });
 

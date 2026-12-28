@@ -30,6 +30,7 @@ function deps(pid: number, alive: Set<number>): LockDeps {
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, Math.min(ms, 5))),
     onExit: () => () => undefined,
+    every: () => () => undefined,
   };
 }
 
@@ -40,7 +41,7 @@ describe("acquireWatchLock", () => {
     const result = await acquireWatchLock(AGENT_A, "session", deps(111, new Set([111])));
     expect(result.kind).toBe("acquired");
     const body = JSON.parse(readFileSync(lockFile(AGENT_A), "utf8")) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["mode", "pid", "started_at"]);
+    expect(Object.keys(body).sort()).toEqual(["beats", "mode", "pid", "started_at"]);
     expect(body["pid"]).toBe(111);
     expect(body["mode"]).toBe("session");
     expect(Number.isNaN(Date.parse(body["started_at"] as string))).toBe(false);
@@ -188,23 +189,70 @@ describe("acquireWatchLock", () => {
   });
 });
 
-describe("a lock older than any watcher can be", () => {
-  const HOUR_MS = 60 * 60_000;
-  const age = (hours: number): void => {
-    const then = new Date(Date.now() - hours * HOUR_MS);
+describe("a lock left behind", () => {
+  const MINUTE_MS = 60_000;
+  const HOUR_MS = 60 * MINUTE_MS;
+  const age = (ms: number): void => {
+    const then = new Date(Date.now() - ms);
     utimesSync(lockFile(AGENT_A), then, then);
   };
+  /** Dependencies whose heartbeat is run by hand. */
+  function beating(pid: number, alive: Set<number>) {
+    const beats: Array<() => void> = [];
+    const stopped = { count: 0 };
+    const every: LockDeps["every"] = (beat) => {
+      beats.push(beat);
+      return () => {
+        stopped.count += 1;
+      };
+    };
+    return { deps: { ...deps(pid, alive), every }, beat: () => beats.forEach((run) => run()), stopped };
+  }
 
-  it("is held at the 12-hour session limit, and left behind an hour later even though its pid is alive again", async () => {
+  it("is one its watcher stopped freshening, even though its pid is alive again", async () => {
     const alive = new Set([111, 222]);
     expect((await acquireWatchLock(AGENT_A, "session", deps(111, alive))).kind).toBe("acquired");
-    age(12.5);
+    age(4 * MINUTE_MS);
     expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(true);
     expect((await acquireWatchLock(AGENT_A, "session", deps(222, alive))).kind).toBe("held");
-    age(13.5);
+    age(6 * MINUTE_MS);
     expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(false);
     expect((await acquireWatchLock(AGENT_A, "session", deps(222, alive))).kind).toBe("acquired");
     expect(JSON.parse(readFileSync(lockFile(AGENT_A), "utf8"))).toMatchObject({ pid: 222 });
+  });
+
+  it("is never the lock of a watcher that has run for days and still freshens it", async () => {
+    const alive = new Set([111, 222]);
+    const holder = beating(111, alive);
+    expect((await acquireWatchLock(AGENT_A, "session", holder.deps)).kind).toBe("acquired");
+    age(72 * HOUR_MS);
+    holder.beat();
+    expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(true);
+    expect((await acquireWatchLock(AGENT_A, "session", deps(222, alive))).kind).toBe("held");
+  });
+
+  it("isn't freshened by a watcher that lost it, and stops being freshened on release", async () => {
+    const alive = new Set([111, 222]);
+    const first = beating(111, alive);
+    const held = await acquireWatchLock(AGENT_A, "session", first.deps);
+    age(6 * MINUTE_MS);
+    expect((await acquireWatchLock(AGENT_A, "session", deps(222, alive))).kind).toBe("acquired");
+    age(6 * MINUTE_MS);
+    first.beat();
+    expect(isWatchLockHeld(AGENT_A, deps(333, alive))).toBe(false);
+    if (held.kind === "acquired") held.lock.release();
+    expect(first.stopped.count).toBe(1);
+    expect(existsSync(lockFile(AGENT_A))).toBe(true);
+  });
+
+  it("of an older version, which never freshened it, is held for the 13 hours such a watcher could run", async () => {
+    const alive = new Set([111, 222]);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeFileSync(lockFile(AGENT_A), JSON.stringify({ pid: 111, mode: "session", started_at: new Date().toISOString() }), { mode: 0o600 });
+    age(12.5 * HOUR_MS);
+    expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(true);
+    age(13.5 * HOUR_MS);
+    expect(isWatchLockHeld(AGENT_A, deps(222, alive))).toBe(false);
   });
 });
 

@@ -2,6 +2,25 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.5.0
+
+An idle agent keeps listening for as long as its person wants, days included.
+
+### Added
+
+- **Resting.** How long an idle agent listens is chosen on the JubarteAI dashboard (Connected agents), for all your agents or for one of them, and the server applies it: nothing to restart here. When that time is over, `inbox --watch --session` stays running but rests: it asks the server every few minutes whether it may listen again, prints nothing and wakes nobody. It listens again as soon as the agent is used, or when its person presses **Listen again**.
+- **It carries on after the computer slept.** A watch that expired meanwhile is revived (up to a day later), so waking the computer doesn't wake the agent unless a message is waiting.
+
+### Changed
+
+- **`inbox --watch --session` has no 12-hour limit any more** and never prints `{"stopped":"session_limit"}`. It ends when a message arrives, the agent disconnects or the session that started it is gone.
+- With no network it keeps trying, at most once a minute, instead of ending at its expiry. It ends with `{"stopped":"expired"}` only when the server can't extend the watch or won't revive it.
+- The one-watcher-per-agent lock is freshened while its watcher runs, so one left behind by a killed watcher never blocks a new one for more than five minutes (it could for 13 hours when another program had taken over its process id).
+
+### Notes
+
+- A server without this feature never answers that an agent rests, so the watcher listens until the session ends.
+
 ## 1.4.0
 
 An idle agent can keep its inbox watched for a whole session.
