@@ -11,6 +11,7 @@ import type { Binding } from "../binding/binding.js";
 import { ANTIGRAVITY_HOOKS_KEY } from "../harness/antigravity.js";
 import { isOurHookCommand, settingsPath as claudeSettingsPath } from "../harness/claude-code.js";
 import { codexHome } from "../harness/mcp-cleanup.js";
+import { hookPluginPath, opencodeDir, pluginProgram } from "../harness/opencode-plugin.js";
 import type { Envelope } from "../mcp/client.js";
 import { callTool } from "../mcp/client.js";
 import { entryBelongsToSeat, isAgentId, keyFingerprint, readSession, writeSession } from "../session/cache.js";
@@ -49,7 +50,7 @@ const MAX_SLUG_CHARS = 100;
  * The hooks `init` registers in each harness's own hook file (spec §9 "Hooks"): the `--harness` value its commands
  * carry and, per event, the key it sits under. Cursor and Devin import Claude Code's hooks, so the Claude-registered
  * hook also fires there; when the detected harness's own file holds our hook for the event, that one does the work
- * and this one stays out (else two agents connect per session). Windsurf, Zed and OpenCode get no hook of ours.
+ * and this one stays out (else two agents connect per session). Windsurf and Zed get no hook of ours.
  */
 const OWN_HOOKS: Readonly<Record<HarnessId, { hint: HarnessId; keys: Partial<Record<HookEvent, string>> } | null>> = {
   "claude-code": { hint: "claude-code", keys: { "session-start": "SessionStart", "user-prompt-submit": "UserPromptSubmit", "session-end": "SessionEnd", stop: "Stop" } },
@@ -63,7 +64,8 @@ const OWN_HOOKS: Readonly<Record<HarnessId, { hint: HarnessId; keys: Partial<Rec
   antigravity: { hint: "antigravity", keys: { "session-start": "SessionStart", "user-prompt-submit": "PreInvocation" } },
   windsurf: null,
   zed: null,
-  opencode: null,
+  // Its hook file is our plugin, which runs all three; the events have no key of their own there.
+  opencode: { hint: "opencode", keys: { "session-start": "", "user-prompt-submit": "", "session-end": "" } },
 };
 
 function absoluteEnvDir(env: NodeJS.ProcessEnv, name: string): string | null {
@@ -84,6 +86,8 @@ export function ownHookFile(harness: HarnessId, home: string, env: NodeJS.Proces
       return join(home, ".gemini", "settings.json");
     case "antigravity":
       return join(home, ".gemini", "config", "hooks.json");
+    case "opencode":
+      return hookPluginPath(opencodeDir(env, home));
     case "vscode":
     case "copilot-cli":
       return join(absoluteEnvDir(env, "COPILOT_HOME") ?? join(home, ".copilot"), "hooks", "jubarteai.json");
@@ -116,6 +120,10 @@ export function ownHookCommands(harness: HarnessId, event: HookEvent, home: stri
   const key = own?.keys[event];
   const file = ownHookFile(harness, home, env);
   if (own === null || key === undefined || file === null) return [];
+  if (harness === "opencode") {
+    const program = pluginProgram(file);
+    return program === null ? [] : [`${program} hook ${event} --harness ${own.hint}`];
+  }
   try {
     const read = readJsonObject(file);
     if (read.status !== "ok") return [];
@@ -231,10 +239,12 @@ function cachedAgent(harness: HarnessId, sessionId: string | null, seat: Resolve
 type Handled = { harness: HarnessId; input: HookInput; seat: ResolvedSeat; binding: Binding; runtime: HookRuntime };
 
 async function sessionStart({ harness, input, seat, binding, runtime }: Handled): Promise<string> {
-  // Antigravity names no source and starts a conversation once, so a cached agent is this conversation's own.
-  const resumed = harness === "antigravity" || (input.source !== null && REUSE_SOURCES.includes(input.source));
+  // Antigravity and our OpenCode plugin name no source: a cached agent is this conversation's own.
+  const resumed = harness === "antigravity" || harness === "opencode" || (input.source !== null && REUSE_SOURCES.includes(input.source));
   const reuse = resumed ? cachedAgent(harness, input.sessionId, seat) : null;
   if (reuse !== null) {
+    // OpenCode's plugin runs one hook per prompt, so this one also brings the messages of a session opened again.
+    if (harness === "opencode") return withInbox(reuse, { harness, input, seat, binding, runtime }, true);
     // Resume/compact: no network call. Only flush what a background sync left for the agent.
     const lines = skillsHookLines({ cwd: input.cwd, bindingRoot: binding.inheritedFrom ?? binding.root, seat, agentId: null, revision: undefined });
     return composeInjection(harness, input.event, withSkillLines(identityLine(reuse.agent_id, reuse.name), lines), []);
@@ -284,9 +294,14 @@ async function sessionStart({ harness, input, seat, binding, runtime }: Handled)
 
 async function userPromptSubmit({ harness, input, seat, binding, runtime }: Handled): Promise<string> {
   const entry = cachedAgent(harness, input.sessionId, seat);
-  if (entry === null) return "";
+  return entry === null ? "" : withInbox(entry, { harness, input, seat, binding, runtime }, false);
+}
+
+/** The agent's unread messages behind its identity line; with none, the line alone when `always`, else nothing. */
+async function withInbox(entry: SessionEntry, { harness, input, seat, binding, runtime }: Handled, always: boolean): Promise<string> {
+  const identity = identityLine(entry.agent_id, entry.name);
   const outcome = await runtime.call(seat, "check_inbox", { agent_id: entry.agent_id }, { timeoutMs: runtime.networkTimeoutMs, signal: runtime.signal });
-  if (outcome.exitCode !== 0) return "";
+  if (outcome.exitCode !== 0) return always ? composeInjection(harness, input.event, identity, []) : "";
   // `skills_revision` rides on the inbox check: when it changed, a detached sync starts; lines a finished
   // background sync left (the sync notice, a clash) are injected once.
   const lines = skillsHookLines({
@@ -296,8 +311,8 @@ async function userPromptSubmit({ harness, input, seat, binding, runtime }: Hand
     agentId: entry.agent_id,
     revision: skillsRevisionFrom(outcome.envelope),
   });
-  if (outcome.envelope.messages.length === 0 && lines.length === 0) return "";
-  return composeInjection(harness, input.event, withSkillLines(identityLine(entry.agent_id, entry.name), lines), outcome.envelope.messages, overflowSpill(harness, input.sessionId));
+  if (!always && outcome.envelope.messages.length === 0 && lines.length === 0) return "";
+  return composeInjection(harness, input.event, withSkillLines(identity, lines), outcome.envelope.messages, overflowSpill(harness, input.sessionId));
 }
 
 async function sessionEnd({ harness, input, seat, runtime }: Handled): Promise<string> {

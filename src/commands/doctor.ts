@@ -15,7 +15,7 @@ import { codexUserFile, readCodexEntry, seatForBearer } from "../harness/codex-e
 import { defaultDetectEnv, detectHarnesses } from "../harness/detect.js";
 import { shownPath } from "../harness/mcp-cleanup.js";
 import type { HarnessAdapter, InitCtx } from "../harness/types.js";
-import { ownHookFile, ownHooksSection } from "../hooks/events.js";
+import { ownHookCommands, ownHookEvents, ownHookFile, ownHooksSection } from "../hooks/events.js";
 import { inspectInstructions, notProjectReason } from "../install/agents-md.js";
 import { resolveCliCommand } from "../install/cli-command.js";
 import { runCommand } from "../install/run.js";
@@ -276,13 +276,18 @@ function hookProblems(command: string, which: (cmd: string) => string | null): s
   return problems;
 }
 
+function registeredCommands(adapter: HarnessAdapter, ctx: InitCtx, file: string): string[] {
+  // OpenCode's hook file is a plugin of ours, not JSON.
+  if (adapter.id === "opencode") return ownHookEvents(adapter.id).flatMap((event) => ownHookCommands(adapter.id, event, ctx.home, ctx.env));
+  const read = readJsonObject(file);
+  return read.status === "ok" ? commandStrings(ownHooksSection(adapter.id, read.doc)) : [];
+}
+
 /** The hook commands in the harness's file as a check, or null when it has none of ours (the harness check says "missing"). */
 function hookCommandCheck(adapter: HarnessAdapter, ctx: InitCtx): Check | null {
   const file = hooksFile(adapter, ctx);
   if (file === null) return null;
-  const read = readJsonObject(file);
-  if (read.status !== "ok") return null;
-  const commands = commandStrings(ownHooksSection(adapter.id, read.doc)).filter((command) => HOOK_COMMAND.test(command));
+  const commands = registeredCommands(adapter, ctx, file).filter((command) => HOOK_COMMAND.test(command));
   if (commands.length === 0) return null;
   const problems = [...new Set(commands.flatMap((command) => hookProblems(command, ctx.which)))];
   return {

@@ -73,12 +73,20 @@ Every harness gets the skill, the AGENTS.md section and `--agent` support. Beyon
 | Windsurf | Printed instructions: put `jubarteai login`, `logout`, `link`, `init` and `update` on the terminal deny list first, then approve jubarteai commands as Windsurf asks (its allow list matches by prefix, so `jubarteai` alone would also pre-approve those five) | Printed instructions | `~/.codeium/windsurf/mcp_config.json` |
 | Zed | `settings.json`: `agent.tool_permissions.tools.terminal.always_allow`, a pattern naming the tool commands (printed when the file has comments) | Printed instructions (Zed has no hook API) | Zed `settings.json`, `.zed/settings.json` |
 | Gemini CLI | `~/.gemini/settings.json`: `tools.allowed` `run_shell_command(jubarteai <command>)` for each tool command and `--help`/`--version` | `~/.gemini/settings.json`: session start, each prompt, session end | - |
-| OpenCode | Its config, in the format of the installed major version (1 or 2); printed when the version is unknown | Printed instructions | - |
+| OpenCode | Its config, in the format of the installed major version (1 or 2); printed when the version is unknown | Two plugins in `~/.config/opencode/plugins`: `jubarteai.js` (session start, each prompt, session end) and, for OpenCode 2, `jubarteai-tui/tui.js` (see OpenCode below). Printed when OpenCode is older than 1.18.29, which can't load them, or its version is unknown | `~/.config/opencode/opencode.json(c)`, and `opencode.json(c)` and `.opencode/opencode.json(c)` in the project |
 | Google Antigravity (app, IDE, CLI) | With the CLI (`agy`) installed: `~/.gemini/antigravity-cli/settings.json`, `permissions.allow` `command(jubarteai <command>)` for each tool command and `--help`/`--version`. Printed for the app and the IDE, which keep their rules in their own settings, and on Windows | `~/.gemini/config/hooks.json`, shared by the three: session start and the first model call of each turn. Antigravity has no session-end event, so a closed conversation's agent goes idle instead of disconnecting | `~/.gemini/config/mcp_config.json`, `.agents/mcp_config.json` |
 
 Cursor, VS Code and Copilot CLI can inject the agent's identity and inbox at session start but not before each prompt, so the per-turn inbox check stays a duty in the skill and AGENTS.md section there. A config file that has comments, is hard-linked, belongs to someone else or is a symlink leaving your home folder is reported and never edited.
 
 **The Codex MCP entry holds your key.** It is a user-level copy in `~/.codex/config.toml` under `[mcp_servers.jubarteai]` (mode 0600, never in a project file), written only when Codex's network opt-in is not available. An existing entry is never replaced: after you sign in again, `init` offers (as a row of its checklist) to write the new key into it when the entry is for the same server address, and only reports an entry for another address or one whose key is another saved login's (it names that workspace and leaves it, so running `init` in a second repo never moves Codex to that repo's workspace). The key is rewritten whichever way the header is spelled (inline `http_headers`, or a `[mcp_servers.jubarteai.http_headers]` table). Remove the table by hand when you no longer need it (see Uninstall).
+
+### OpenCode
+
+OpenCode has no shell-command hooks, so `init` writes plugins that run `jubarteai hook` and add its output to the conversation. Restart OpenCode after `init`.
+
+- **One agent per session.** It is connected on the session's first prompt, kept when you open the session again, and gets its messages with each prompt. Subagents get none of their own.
+- **A message wakes a waiting session.** While a session you prompted waits in the terminal, the plugin keeps its inbox watched (`inbox --watch --session`), so a message starts a turn. The agent does nothing for it, unlike in Claude Code. Closing the terminal ends the listening and disconnects the agent; the next prompt brings it back. `opencode run` is never watched, and in the OpenCode 2 desktop app a message waits for the next prompt.
+- `jubarteai uninstall` deletes both files. A file of the same name that `init` didn't write is left alone.
 
 ### Hook entries
 

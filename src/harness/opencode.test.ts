@@ -1,4 +1,4 @@
-import { chmodSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -132,8 +132,8 @@ describe("opencodeAdapter facts", () => {
   it("states the spec cells", async () => {
     expect(opencodeAdapter.id).toBe("opencode");
     expect(opencodeAdapter.skillAgent).toBe("opencode");
-    expect(opencodeAdapter.sessionVar).toBeNull();
-    expect(opencodeAdapter.promptInjection).toBe(false);
+    expect(opencodeAdapter.sessionVar).toBe("OPENCODE_SESSION_ID");
+    expect(opencodeAdapter.promptInjection).toBe(true);
     expect(await opencodeAdapter.mcpCleanup({ home, projectRoot: null, platform: "linux" })).toEqual([]);
   });
 
@@ -384,29 +384,88 @@ describe.skipIf(!POSIX || process.getuid?.() === 0)("an unreadable config", () =
   });
 });
 
-describe("hooks", () => {
-  it("is printed instructions, never a step", async () => {
-    const out = await opencodeAdapter.hooks(ctx());
-    expect(isManual(out)).toBe(true);
-    if (!isManual(out)) return;
-    expect(out.harness).toBe("opencode");
-    expect(out.reason).toContain("D25");
-    expect(out.lines.join("\n")).toContain("jubarteai inbox");
+const PROGRAM = '"/usr/local/bin/node" "/opt/jubarteai/bin/jubarteai.js"';
+const plugin = (): string => join(dir(), "plugins", "jubarteai.js");
+const tuiPlugin = (): string => join(dir(), "plugins", "jubarteai-tui", "tui.js");
+
+async function hooksStep(over: Partial<InitCtx> = {}): Promise<PlanStep> {
+  const out = await opencodeAdapter.hooks(ctx({ hookCommand: PROGRAM, ...over }));
+  const first = Array.isArray(out) ? out[0] : undefined;
+  if (first === undefined) throw new Error("expected a step");
+  return first;
+}
+
+describe.skipIf(!POSIX)("hooks", () => {
+  it.each(["opencode v2.6.7", "1.19.6", "1.18.29"])("writes both plugins for %s, then has nothing left to do", async (version) => {
+    stubOpencode(version);
+    const first = await hooksStep();
+    expect(first).toMatchObject({ sensitive: true, files: [plugin(), tuiPlugin()] });
+    expect((await first.apply()).status).toBe("configured");
+    expect(readFileSync(plugin(), "utf8")).toContain('const PROGRAM = ["/usr/local/bin/node","/opt/jubarteai/bin/jubarteai.js"];');
+    expect((await opencodeAdapter.inspect(ctx({ hookCommand: PROGRAM }))).hooks).toBe("configured");
+    const again = await hooksStep();
+    expect(again.sensitive).toBe(false);
+    expect((await again.apply()).status).toBe("already configured");
   });
 
-  it("its prose names the bare command agents type, never the absolute hook command init resolves", async () => {
-    const out = await opencodeAdapter.hooks(ctx({ hookCommand: '"/usr/local/bin/node" "/opt/jubarteai/bin/jubarteai.js"' }));
-    if (!isManual(out)) throw new Error("expected instructions");
-    const text = out.lines.join("\n");
-    expect(text).toContain("`jubarteai connect`");
-    expect(text).not.toContain("node");
-    expect(text).not.toContain('"');
+  it("rewrites a plugin that runs another program, without looking for OpenCode", async () => {
+    stubOpencode("2.6.7");
+    await (await hooksStep()).apply();
+    hasStub = false;
+    const moved = { hookCommand: '"/new/node" "/new/bin/jubarteai.js"' };
+    expect((await opencodeAdapter.inspect(ctx(moved))).hooks).toBe("partial");
+    expect((await (await hooksStep(moved)).apply()).status).toBe("configured");
+    expect(readFileSync(plugin(), "utf8")).toContain('["/new/node","/new/bin/jubarteai.js"]');
+  });
+
+  it("prints instructions, naming the bare command, for a version that can't load a plugin or can't be read", async () => {
+    for (const [version, expected] of [["1.18.28", "Update OpenCode to 1.18.29 or later (you have 1.18.28)"], ["garbage", "opencode --version"]] as const) {
+      stubOpencode(version);
+      const out = await opencodeAdapter.hooks(ctx({ hookCommand: PROGRAM }));
+      if (!isManual(out)) throw new Error("expected instructions");
+      const text = out.lines.join("\n");
+      expect(text).toContain(expected);
+      expect(text).toContain("`jubarteai connect`");
+      expect(text).not.toContain("/opt/jubarteai");
+    }
+    expect(() => readFileSync(plugin())).toThrow();
+  });
+
+  it("never replaces or removes a file of the same name that isn't ours", async () => {
+    stubOpencode("2.6.7");
+    put(plugin(), "export default {};\n");
+    expect(isManual(await opencodeAdapter.hooks(ctx()))).toBe(true);
+    expect((await opencodeAdapter.inspect(ctx())).hooks).toBe("manual");
+    expect(await opencodeAdapter.uninstall(ctx())).toEqual([]);
+    expect(readFileSync(plugin(), "utf8")).toBe("export default {};\n");
+  });
+
+  it("uninstall deletes both plugins and the folder it made, and nothing else", async () => {
+    stubOpencode("2.6.7");
+    await (await hooksStep()).apply();
+    put(join(dir(), "plugins", "mine.js"), "export default {};\n");
+    const [removal] = (await opencodeAdapter.uninstall(ctx())) as PlanStep[];
+    expect((await removal?.apply())?.status).toBe("configured");
+    expect(readdirSync(join(dir(), "plugins"))).toEqual(["mine.js"]);
+    expect(await opencodeAdapter.uninstall(ctx())).toEqual([]);
+  });
+});
+
+describe("mcpCleanup", () => {
+  it("removes the jubarteai server where OpenCode 2 and OpenCode 1 keep it, and only that", async () => {
+    const scope = { home, projectRoot: null, platform: "linux" as const, env: {}, startDir: home };
+    put(jsonc(), JSON.stringify({ mcp: { servers: { jubarteai: {}, other: {} } } }));
+    put(json(), JSON.stringify({ mcp: { jubarteai: {}, other: {} } }));
+    for (const removal of (await opencodeAdapter.mcpCleanup(scope)) as PlanStep[]) expect((await removal.apply()).status).toBe("configured");
+    expect(read(jsonc())).toEqual({ mcp: { servers: { other: {} } } });
+    expect(read(json())).toEqual({ mcp: { other: {} } });
+    expect(await opencodeAdapter.mcpCleanup(scope)).toEqual([]);
   });
 });
 
 describe.skipIf(!POSIX)("inspect", () => {
   it("is read-only: missing on an empty home, and it never runs opencode", async () => {
-    expect(await opencodeAdapter.inspect(ctx())).toEqual({ permission: "missing", hooks: "manual", mcpEntries: [], notes: [] });
+    expect(await opencodeAdapter.inspect(ctx())).toEqual({ permission: "missing", hooks: "missing", mcpEntries: [], notes: [] });
     expect(() => readFileSync(jsonc())).toThrow();
   });
 
