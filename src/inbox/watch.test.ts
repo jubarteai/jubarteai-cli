@@ -193,6 +193,16 @@ describe("runWatchSession", () => {
     expect(clock.t).toBeLessThan(T0 + 4 * 60_000);
   });
 
+  // The retry pause is jittered, so the next poll's time limit isn't a whole number; AbortSignal.timeout() throws on one.
+  it.each(["server", "network"] as const)("carries on after a failed renewal with the real jitter (%s)", async (kind) => {
+    const watch = await watching((i) => ({ body: { pending: i >= 9 ? 2 : 0 } }));
+    const { clock, deps } = virtual({ jitter: DEFAULT_WATCH_DEPS.jitter, minPollMs: 30_000 });
+    const { calls, extend } = extender(clock, [() => ({ kind }), extended(clock)]);
+    const result = await runWatchSession(watch.url, TOKEN, { expiresAtMs: T0 + 5 * 60_000, minutes: 5 }, { ...deps, extend }, never);
+    expect(result).toEqual({ kind: "pending", pending: 2 });
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("recovers after a failed renewal: a later one succeeds and the watch carries on", async () => {
     const watch = await watching((i) => ({ body: { pending: i >= 9 ? 2 : 0 } }));
     const { clock, deps } = virtual();
