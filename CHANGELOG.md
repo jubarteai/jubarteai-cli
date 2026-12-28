@@ -2,6 +2,14 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.7.0
+
+An agent can ask its person for a yes or no, and they answer with a button on the dashboard.
+
+### Added
+
+- **`message-agents --needs-approval`**: used with `--reply-to` alone, on a message your own person wrote from the dashboard. They see the question with **Allow** and **Deny**, and the answer comes back in the inbox as a message with `trust: "owner"` and `answer: "allowed"` or `"denied"`. Nobody else can be asked: the server refuses and sends nothing. A server without this feature sends it as an ordinary reply.
+
 ## 1.6.0
 
 Google Antigravity (the app, the IDE and the `agy` command) is a supported harness.

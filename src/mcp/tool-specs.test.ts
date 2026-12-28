@@ -19,7 +19,7 @@ const APP_SHAPE: Record<string, string[]> = {
   list_knowledge_gaps: ["agent_id", "limit", "status"],
   list_knowledge_merges: ["agent_id", "limit", "status"],
   list_skills: ["agent_id", "repository"],
-  message_agents: ["agent_id", "all", "content", "priority", "reply_to", "to_agent_ids"],
+  message_agents: ["agent_id", "all", "content", "needs_approval", "priority", "reply_to", "to_agent_ids"],
   release: ["agent_id", "resource"],
   resolve_knowledge_merge: ["action", "agent_id", "description", "id", "snooze_days", "title"],
   retire_knowledge: ["agent_id", "expected_updated_at", "id", "reason", "restore"],
