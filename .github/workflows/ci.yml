@@ -72,7 +72,9 @@ jobs:
         # src/node-floor.ts), then the newest release of each line.
         node: ["22.24.0", "24.24.0", "26.15.0", "22.x", "24.x", "26.x"]
         include:
-          - os: macos-latest
+          # GitHub's Intel Macs: their arm64 pool (macos-latest) left a release waiting for hours with no free machine.
+          # The package is plain JavaScript, so what this job covers (paths, file modes, pty) is the same on both.
+          - os: macos-15-intel
             node: "24.x"
           - os: windows-latest
             node: "24.x"

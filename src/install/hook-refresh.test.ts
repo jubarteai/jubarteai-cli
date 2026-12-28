@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { claudeCodeAdapter, HOOK_EVENTS } from "../harness/claude-code.js";
 import { CODEX_CODES, codexAdapter } from "../harness/codex.js";
 import { copilotCliAdapter } from "../harness/copilot-cli.js";
+import { hookPluginPath, pluginFiles, pluginProgram, writePlugin } from "../harness/opencode-plugin.js";
+import { opencodeAdapter } from "../harness/opencode.js";
 import { vscodeAdapter } from "../harness/vscode.js";
 import type { InitCtx } from "../harness/types.js";
 import { applyPlan } from "../safe-edit/plan.js";
@@ -156,5 +158,16 @@ describe("planHookRefresh", () => {
       expect(text).not.toContain("/old/node");
       expect((JSON.parse(text) as { hooks: Record<string, unknown> }).hooks["preToolUse"]).toEqual([guard(NEW)]);
     });
+  });
+
+  it("rewrites OpenCode's plugins when they run another program, and leaves OpenCode alone when it has none of ours", async () => {
+    const dir = path.join(home, ".config", "opencode");
+    expect((await planHookRefresh([opencodeAdapter], ctx(NEW))).steps).toEqual([]);
+    for (const file of pluginFiles(dir)) writePlugin(file, OLD);
+    const plan = await planHookRefresh([opencodeAdapter], ctx(NEW));
+    expect(plan.steps.map((s) => s.label)).toEqual([`Refresh the hook command in OpenCode (${pluginFiles(dir).map((f) => f.path).join(", ")})`]);
+    await applyPlan(plan.steps, { tty: false, yes: true, agentSession: null, ...applyUi() });
+    expect(pluginProgram(hookPluginPath(dir))).toBe(NEW);
+    expect((await planHookRefresh([opencodeAdapter], ctx(NEW))).steps).toEqual([]);
   });
 });

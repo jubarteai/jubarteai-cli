@@ -110,15 +110,17 @@ describe("agents-md-snippet.md", () => {
 });
 
 describe("agents-md-snippet-history.json", () => {
-  it("is an array of section texts, oldest first, ending with the pre-CLI installer's section", () => {
+  it("is an array of section texts, oldest first", () => {
     const history = agentsMdSnippetHistory();
-    expect(history).toHaveLength(2);
-    // Entry 0 is pinned in the app too (src/lib/mcp/agents-md-snippet.test.ts); entry 1 is AGENTS_MD_SNIPPET before the CLI.
+    expect(history).toHaveLength(3);
+    // Entry 0 is pinned in the app too (src/lib/mcp/agents-md-snippet.test.ts); entry 1 is AGENTS_MD_SNIPPET before the CLI,
+    // entry 2 the first CLI section (1.0 to 1.7).
     expect(sha256(history[0] ?? "")).toBe("19c7a7f8d3dff2abda4335ccab70af79e76c20ddf2bd8d15a93750077c7bf974");
     expect(sha256(history[1] ?? "")).toBe("37042af0325973dc215a8267eb0ed613359fa88b4cecff9bd26ec45eb7401fb1");
+    expect(sha256(history[2] ?? "")).toBe("4330dd466b324012fdd4c548c5f32da8830ac3bca1d85edb2dbb503869e01901");
   });
 
-  it("holds only sections that begin at the heading and use the MCP tools", () => {
+  it("holds only sections that begin at the heading and name the MCP tools", () => {
     for (const entry of agentsMdSnippetHistory()) {
       expect(entry.startsWith("## JubarteAI Agent Identity\n")).toBe(true);
       expect(entry).toContain("<repo-slug>");

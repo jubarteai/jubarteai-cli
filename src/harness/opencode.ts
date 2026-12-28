@@ -3,21 +3,28 @@
 // (`jubarteai <command>*`, where `*` matches any characters, none included) and never one for the person commands
 // (login, logout, link, init, update), so an agent can't run those without a prompt (spec I6, review R-M1); the exact
 // `jubarteai *` allow an earlier version wrote is removed. The version comes from `opencode --version`
-// (runCommand: no shell, short timeout); anything else is printed instructions. Hooks are unverified (OpenCode only
-// has in-process plugins, and V1 and V2 differ), so they are printed too (D25). install.sh never wrote an OpenCode
-// MCP entry, so there is nothing to clean. Every write goes through editJsonFile (I6); the reads here are read-only.
+// (runCommand: no shell, short timeout); anything else is printed instructions. The hooks are plugins the CLI writes
+// (opencode-plugin.ts), checked on the real OpenCode 2.6.7 and 1.19.6 (Linux, 2026-12-28); a version older than 1.18.29
+// can't load them. The MCP entry to clean is the one the dashboard's panel tells people to add. Every write goes through
+// the safe-edit layer (I6); the reads here are read-only.
 import { existsSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import { runCommand } from "../install/run.js";
 import { editJsonFile, readJsonObject, type JsonEditResult } from "../safe-edit/json-edit.js";
 import { harnessGroup } from "../safe-edit/plan.js";
 import type { PlanStep, StepResult } from "../safe-edit/plan.js";
 import { AGENT_RULE_WORDS, PERSON_COMMAND_LIST } from "./agent-commands.js";
-import type { AdapterState, DetectEnv, HarnessAdapter, InitCtx, ManualInstructions, PrintedRule } from "./types.js";
+import { cleanupScopeOf, hookProgram } from "./cursor.js";
+import { findMcpEntries, mcpCleanupFor, shownPath } from "./mcp-cleanup.js";
+import { opencodeDir, pluginFiles, pluginState, removePlugin, writePlugin } from "./opencode-plugin.js";
+import type { PluginFile } from "./opencode-plugin.js";
+import type { AdapterState, CleanupScope, DetectEnv, HarnessAdapter, InitCtx, ManualInstructions, PrintedRule } from "./types.js";
 
 const HARNESS = "opencode" as const;
 const LABEL = "OpenCode: allow the jubarteai agent commands";
-const VERSION_TIMEOUT_MS = 5_000;
+const HOOKS_LABEL = "OpenCode: session hooks";
+/** The binary is large (about 270 MB), so its first start on a busy machine can take seconds. */
+const VERSION_TIMEOUT_MS = 15_000;
 /** Only the start of the version output is read. */
 const VERSION_HEAD_CHARS = 200;
 /**
@@ -37,26 +44,39 @@ function isObject(value: unknown): value is Obj {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** `$XDG_CONFIG_HOME/opencode` when that is an absolute path, else `~/.config/opencode`. */
-function opencodeDir(env: NodeJS.ProcessEnv, home: string): string {
-  const xdg = env["XDG_CONFIG_HOME"];
-  const base = xdg !== undefined && xdg !== "" && isAbsolute(xdg) ? xdg : join(home, ".config");
-  return join(base, "opencode");
-}
+type Version = readonly [major: number, minor: number, patch: number];
 
-/** The major version in `opencode --version` output ("2.1.3", "v1.19.5", "opencode 2.0.0"); null for anything else. */
-function parseMajor(output: string): Major | null {
-  const m = /(?:^|[^0-9.])v?(\d{1,3})\.\d{1,5}\.\d{1,5}(?![0-9])/.exec(output.slice(0, VERSION_HEAD_CHARS));
+/** The version in `opencode --version` output ("2.1.3", "v1.19.5", "opencode 2.0.0"); null for anything else, or a major this adapter doesn't know. */
+function parseVersion(output: string): Version | null {
+  const m = /(?:^|[^0-9.])v?(\d{1,3})\.(\d{1,5})\.(\d{1,5})(?![0-9])/.exec(output.slice(0, VERSION_HEAD_CHARS));
   if (m === null) return null;
-  const major = Number(m[1]);
-  return major === 1 || major === 2 ? major : null;
+  const version: Version = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return version[0] === 1 || version[0] === 2 ? version : null;
 }
 
-async function installedMajor(ctx: InitCtx): Promise<Major | null> {
+const versions = new WeakMap<InitCtx, Promise<Version | null>>();
+
+/** Asked once per command run: the permission and the hooks both need it. */
+function installedVersion(ctx: InitCtx): Promise<Version | null> {
+  const known = versions.get(ctx) ?? readVersion(ctx);
+  versions.set(ctx, known);
+  return known;
+}
+
+async function readVersion(ctx: InitCtx): Promise<Version | null> {
   if (ctx.which("opencode") === null) return null;
   const run = await runCommand("opencode", ["--version"], { timeoutMs: VERSION_TIMEOUT_MS });
   if (run.notFound || run.timedOut || run.code !== 0) return null;
-  return parseMajor(run.stdout);
+  return parseVersion(run.stdout);
+}
+
+async function installedMajor(ctx: InitCtx): Promise<Major | null> {
+  return ((await installedVersion(ctx))?.[0] ?? null) as Major | null;
+}
+
+/** OpenCode 1 loads a plugin exported as an object only from 1.18.29. */
+function loadsPlugins([major, minor, patch]: Version): boolean {
+  return major > 1 || minor > 18 || (minor === 18 && patch >= 29);
 }
 
 /** The config file to edit: the first of `names` that exists, else the first name (created). */
@@ -280,34 +300,105 @@ function hasLegacyRule(doc: Obj, major: Major | null = null): boolean {
   return isObject(bash) && bash[LEGACY_PATTERN] === "allow";
 }
 
+/** Never throws: a file that can't be read is not ours to replace. */
+function stateOf(file: PluginFile, ctx: InitCtx): ReturnType<typeof pluginState> {
+  try {
+    return pluginState(file, hookProgram(ctx));
+  } catch {
+    return "foreign";
+  }
+}
+
+function pluginStep(files: PluginFile[], ctx: InitCtx): PlanStep {
+  const id = `${HARNESS}:hooks`;
+  return {
+    id,
+    label: HOOKS_LABEL,
+    group: harnessGroup(HARNESS),
+    files: files.map((file) => file.path),
+    sensitive: files.some((file) => stateOf(file, ctx) !== "current"),
+    preview: [
+      ...files.map((file) => file.path),
+      `  plugins that run: ${hookProgram(ctx)} hook <event> --harness ${HARNESS}`,
+      "  and, while a session waits in the terminal: inbox --watch --session",
+    ].join("\n"),
+    flag: "--yes",
+    async apply(): Promise<StepResult> {
+      let changed = false;
+      for (const file of files) {
+        const state = stateOf(file, ctx);
+        if (state === "current") continue;
+        const refusal = state === "foreign" ? "not a file jubarteai wrote" : writePlugin(file, hookProgram(ctx));
+        if (refusal !== null) return { id, label: HOOKS_LABEL, status: "failed", detail: `could not write ${shownPath(file.path, ctx.home)} (${refusal})` };
+        changed = true;
+      }
+      return { id, label: HOOKS_LABEL, status: changed ? "configured" : "already configured" };
+    },
+  };
+}
+
+function pluginRemovalStep(files: PluginFile[], ctx: InitCtx): PlanStep {
+  const id = `${HARNESS}:uninstall-hooks`;
+  const label = "Remove the JubarteAI plugins from OpenCode";
+  return {
+    id,
+    label,
+    group: harnessGroup(HARNESS),
+    files: files.map((file) => file.path),
+    sensitive: true,
+    preview: files.map((file) => `delete ${shownPath(file.path, ctx.home)}`).join("\n"),
+    flag: "--yes",
+    async apply(): Promise<StepResult> {
+      try {
+        for (const file of files) removePlugin(file);
+      } catch {
+        return { id, label, status: "failed", detail: "could not delete a plugin file; delete it by hand" };
+      }
+      return { id, label, status: "configured", detail: "removed" };
+    },
+  };
+}
+
+/** Prose only, so it names ctx.cliCommand (what agents type), never ctx.hookCommand. */
+function noHooks(ctx: InitCtx, lines: string[], reason: string): ManualInstructions {
+  return {
+    kind: "manual",
+    harness: HARNESS,
+    title: HOOKS_LABEL,
+    lines: [...lines, `Without hooks your agent still works: the skill and the AGENTS.md section tell it to run \`${ctx.cliCommand} connect\` at the start of a session and \`${ctx.cliCommand} inbox\` each turn.`],
+    reason,
+  };
+}
+
 export const opencodeAdapter: HarnessAdapter = {
   id: HARNESS,
   label: "OpenCode",
   skillAgent: "opencode",
-  sessionVar: null,
-  promptInjection: false,
+  // Set in the agent's shells by OpenCode 2 itself, and by our plugin in OpenCode 1.
+  sessionVar: "OPENCODE_SESSION_ID",
+  promptInjection: true,
 
-  /** OpenCode's permission syntax differs between 1.x and 2.x, so the removal is printed, not written. */
+  /** Removes our plugins. OpenCode's permission syntax differs between 1.x and 2.x, so that removal is printed, not written. */
   async uninstall(ctx: InitCtx): Promise<Array<PlanStep | ManualInstructions>> {
     const dir = opencodeDir(ctx.env, ctx.home);
+    const out: Array<PlanStep | ManualInstructions> = [];
     const names = [...new Set([...V2_FILES, ...V1_FILES])];
     const holding = names.map((name) => join(dir, name)).filter((file) => {
       const read = readConfig(file);
       return read.status === "ok" ? allowsCommand(read.doc) : read.status !== "missing" && existsSync(file);
     });
-    if (holding.length === 0) return [];
-    return [
-      {
+    if (holding.length > 0) {
+      out.push({
         kind: "manual",
         harness: HARNESS,
         title: "OpenCode: remove the jubarteai permission rules",
-        lines: [
-          ...holding.map((file) => `Open ${file} and delete the allow rules for ${COMMAND_PATTERNS.map((p) => `"${p}"`).join(", ")} (under permission.bash, or the permissions list in OpenCode 2.x).`),
-          "JubarteAI wrote no OpenCode hooks, so there is nothing else to remove.",
-        ],
+        lines: holding.map((file) => `Open ${file} and delete the allow rules for ${COMMAND_PATTERNS.map((p) => `"${p}"`).join(", ")} (under permission.bash, or the permissions list in OpenCode 2.x).`),
         reason: "OpenCode's permission syntax differs between 1.x and 2.x, so the CLI doesn't rewrite it",
-      },
-    ];
+      });
+    }
+    const ours = pluginFiles(dir).filter((file) => ["current", "stale"].includes(stateOf(file, ctx)));
+    if (ours.length > 0) out.push(pluginRemovalStep(ours, ctx));
+    return out;
   },
 
   async detect(env: DetectEnv): Promise<boolean> {
@@ -330,18 +421,19 @@ export const opencodeAdapter: HarnessAdapter = {
     return permissionStep(file, major, read.status === "ok" && allowsCommand(read.doc, major) && !legacy, legacy);
   },
 
-  // Prose only, so it names ctx.cliCommand (what agents type), never ctx.hookCommand.
   async hooks(ctx: InitCtx): Promise<PlanStep[] | ManualInstructions | null> {
-    return {
-      kind: "manual",
-      harness: HARNESS,
-      title: "OpenCode: session hooks",
-      lines: [
-        `OpenCode has no shell-command hooks (it runs lifecycle code as plugins in ${join(opencodeDir(ctx.env, ctx.home), "plugins")}), so ${ctx.cliCommand} does not write any.`,
-        `Without hooks your agent still works: the skill and the AGENTS.md section tell it to run \`${ctx.cliCommand} connect\` at the start of a session and \`${ctx.cliCommand} inbox\` each turn.`,
-      ],
-      reason: "OpenCode's plugin API differs between 1.x and 2.x and is not verified (D25)",
-    };
+    const files = pluginFiles(opencodeDir(ctx.env, ctx.home));
+    const states = files.map((file) => stateOf(file, ctx));
+    const foreign = files[states.indexOf("foreign")];
+    if (foreign !== undefined) {
+      return noHooks(ctx, [`${shownPath(foreign.path, ctx.home)} is not a file jubarteai wrote, so it is left alone. Move or delete it, then run ${ctx.cliCommand} init again.`], "a file of the same name is in the way");
+    }
+    // Once they are in place, a refresh doesn't depend on finding OpenCode.
+    if (states.some((state) => state !== "missing")) return [pluginStep(files, ctx)];
+    const version = await installedVersion(ctx);
+    if (version === null) return noHooks(ctx, [`Run ${ctx.cliCommand} init again where \`opencode --version\` works.`], "could not read the OpenCode version (`opencode --version`)");
+    if (!loadsPlugins(version)) return noHooks(ctx, [`Update OpenCode to 1.18.29 or later (you have ${version.join(".")}), then run ${ctx.cliCommand} init again.`], "this OpenCode version can't load the plugin");
+    return [pluginStep(files, ctx)];
   },
 
   async inspect(ctx: InitCtx): Promise<AdapterState> {
@@ -359,11 +451,12 @@ export const opencodeAdapter: HarnessAdapter = {
     const permission = allowed ? "configured" : unreadable ? "manual" : "missing";
     const notes = unreadable && !allowed ? ["an OpenCode config has comments, is not plain JSON or is not readable; check it by hand"] : [];
     if (legacy) notes.push(`an OpenCode config allows "${LEGACY_PATTERN}", which also pre-approves ${PERSON_COMMAND_LIST}; run init again to replace it`);
-    return { permission, hooks: "manual", mcpEntries: [], notes };
+    const states = pluginFiles(dir).map((file) => stateOf(file, ctx));
+    const hooks = states.includes("foreign") ? "manual" : states.every((state) => state === "missing") ? "missing" : states.every((state) => state === "current") ? "configured" : "partial";
+    return { permission, hooks, mcpEntries: await findMcpEntries(HARNESS, cleanupScopeOf(ctx)), notes };
   },
 
-  // install.sh never wrote an OpenCode MCP entry.
-  async mcpCleanup(): Promise<Array<PlanStep | ManualInstructions>> {
-    return [];
+  async mcpCleanup(scope: CleanupScope): Promise<Array<PlanStep | ManualInstructions>> {
+    return mcpCleanupFor(HARNESS, scope);
   },
 };

@@ -274,10 +274,24 @@ describe("session-start", () => {
     bind(sandbox.repo);
     const s = await connectingServer();
     sandbox.signIn(s.origin);
-    for (const harness of ["windsurf", "zed", "opencode", null] as Array<HarnessId | null>) {
+    for (const harness of ["windsurf", "zed", null] as Array<HarnessId | null>) {
       expect(await runHookEvent(input("session-start", { harness }), runtime())).toBe("");
     }
     expect(s.requests).toHaveLength(0);
+  });
+
+  it("OpenCode: a session opened again keeps its agent and gets its messages with the identity, even when the inbox can't be read", async () => {
+    bind(sandbox.repo);
+    const s = await connectingServer(MESSAGES);
+    sandbox.signIn(s.origin);
+    const start = () => runHookEvent(input("session-start", { harness: "opencode", source: null }), runtime());
+    await start();
+    const again = await start();
+    expect(s.requests).toHaveLength(2);
+    expect(again).toContain(AGENT_A);
+    expect(again).toContain("JubarteAI messages:");
+    await s.close();
+    expect(await start()).toBe(`${identityLine(AGENT_A, "Swift Otter")}\n`);
   });
 
   it("formats per harness: Gemini JSON, Cursor additional_context, VS Code additionalContext", async () => {

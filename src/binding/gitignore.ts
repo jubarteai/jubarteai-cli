@@ -1,4 +1,4 @@
-import { readFileSync, statSync, unlinkSync } from "node:fs";
+import { readFileSync, rmdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { CliError, ExitCode } from "../errors.js";
 import { SafeEditError, writeFileAtomic } from "../safe-edit/atomic-write.js";
@@ -134,5 +134,14 @@ export function removeFileSafely(path: string): { changed: boolean } {
     const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
     if (code === "ENOENT") return { changed: false };
     throw ignoreError(path, "it could not be removed");
+  }
+}
+
+/** Removes a folder the CLI made, only when nothing is left in it. */
+export function removeFolderIfEmpty(path: string): void {
+  try {
+    rmdirSync(path);
+  } catch {
+    // Someone else's file is in there, or it is already gone.
   }
 }

@@ -35,6 +35,11 @@ describe("sessionFromEnv", () => {
     expect(sessionFromEnv({ ANTIGRAVITY_CONVERSATION_ID: "conv", CLAUDE_CODE_SESSION_ID: "c" })).toBeNull();
   });
 
+  it("reads OpenCode's session, and none when another harness is named too", () => {
+    expect(sessionFromEnv({ OPENCODE_SESSION_ID: "ses_1" })).toEqual({ harness: "opencode", sessionId: "ses_1" });
+    expect(sessionFromEnv({ OPENCODE_SESSION_ID: "ses_1", CLAUDE_CODE_SESSION_ID: "c" })).toBeNull();
+  });
+
   it("lists the nine harnesses of spec §9 and Antigravity", () => {
     expect([...HARNESS_IDS].sort()).toEqual(
       ["antigravity", "claude-code", "codex", "copilot-cli", "cursor", "gemini-cli", "opencode", "vscode", "windsurf", "zed"].sort(),

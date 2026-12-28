@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pluginFiles, writePlugin } from "../harness/opencode-plugin.js";
 import { saveSeat } from "../auth/credentials.js";
 import { credentialsPath } from "../paths.js";
 import { writeBinding } from "../binding/binding.js";
@@ -459,8 +460,10 @@ describe("doctor: harnesses, skill and AGENTS.md", () => {
       mkdirSync(join(sandbox, ".gemini", "antigravity-cli"));
       mkdirSync(join(sandbox, ".gemini", "config"));
       writeFileSync(join(sandbox, ".gemini", "config", "hooks.json"), JSON.stringify({ jubarteai: { SessionStart: [{ type: "command", command: command("session-start", "antigravity") }] } }));
+      mkdirSync(join(sandbox, ".config", "opencode"), { recursive: true });
+      for (const file of pluginFiles(join(sandbox, ".config", "opencode"))) writePlugin(file, `"${process.execPath}" "${gone}"`);
       const { report } = await runJson();
-      for (const id of ["codex", "cursor", "gemini-cli", "copilot-cli", "antigravity"]) {
+      for (const id of ["codex", "cursor", "gemini-cli", "copilot-cli", "antigravity", "opencode"]) {
         expect(check(report, `hook_commands:${id}`).level).toBe("warn");
         expect(check(report, `hook_commands:${id}`).detail).toContain(`missing ${gone}`);
       }

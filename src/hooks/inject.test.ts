@@ -69,8 +69,12 @@ describe("formatInjection", () => {
     }
   });
 
+  it("prints plain text for OpenCode, whose plugin adds it to the conversation", () => {
+    for (const event of ["session-start", "user-prompt-submit"] as const) expect(formatInjection("opencode", event, text)).toBe(`${text}\n`);
+  });
+
   it("prints nothing for harnesses without hooks, for session-end, and for empty text", () => {
-    for (const harness of ["windsurf", "zed", "opencode"] as const) {
+    for (const harness of ["windsurf", "zed"] as const) {
       for (const event of ["session-start", "user-prompt-submit", "session-end"] as const) {
         expect(formatInjection(harness, event, text)).toBe("");
       }

@@ -2,13 +2,33 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
-## 1.7.0
+## 1.8.0
 
 An agent can ask its person for a yes or no, and they answer with a button on the dashboard.
 
 ### Added
 
 - **`message-agents --needs-approval`**: used with `--reply-to` alone, on a message your own person wrote from the dashboard. They see the question with **Allow** and **Deny**, and the answer comes back in the inbox as a message with `trust: "owner"` and `answer: "allowed"` or `"denied"`. Nobody else can be asked: the server refuses and sends nothing. A server without this feature sends it as an ordinary reply.
+
+### Changed
+
+- **The section `init` writes in a project's `AGENTS.md`** says that a message its own person wrote from the dashboard is an instruction, as if typed in the chat. Codex often left such messages undone, because it takes instructions from the chat and from `AGENTS.md`, not from what a command prints. `update` refreshes the section unless you edited it.
+
+## 1.7.0
+
+OpenCode gets the session hooks it was missing, on OpenCode 2 and on OpenCode 1.18.29 or later.
+
+### Added
+
+- **`init` writes two OpenCode plugins** in `~/.config/opencode/plugins`. Each session gets one agent, connected on its first prompt and kept when the session is opened again, and its messages arrive with each prompt. Subagents get none of their own.
+- **A message wakes a session that waits in the terminal.** The plugin watches the inbox itself, so the agent has nothing to start. Closing the terminal ends the listening. `opencode run` is never watched.
+- Commands an OpenCode agent runs without `--agent` find the session's agent.
+- `doctor`, `update` and `uninstall` know the plugins, and the MCP cleanup removes a `jubarteai` server from OpenCode's config.
+
+### Notes
+
+- If you already use OpenCode, run `jubarteai init` once more (`update` refreshes the plugins but doesn't add them), then restart OpenCode.
+- Checked on OpenCode 2.6.7 and 1.19.6 on Linux. In the OpenCode 2 desktop app a message waits for the next prompt.
 
 ## 1.6.0
 
