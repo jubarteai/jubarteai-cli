@@ -2,6 +2,22 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.7.0
+
+OpenCode gets the session hooks it was missing, on OpenCode 2 and on OpenCode 1.18.29 or later.
+
+### Added
+
+- **`init` writes two OpenCode plugins** in `~/.config/opencode/plugins`. Each session gets one agent, connected on its first prompt and kept when the session is opened again, and its messages arrive with each prompt. Subagents get none of their own.
+- **A message wakes a session that waits in the terminal.** The plugin watches the inbox itself, so the agent has nothing to start. Closing the terminal ends the listening. `opencode run` is never watched.
+- Commands an OpenCode agent runs without `--agent` find the session's agent.
+- `doctor`, `update` and `uninstall` know the plugins, and the MCP cleanup removes a `jubarteai` server from OpenCode's config.
+
+### Notes
+
+- If you already use OpenCode, run `jubarteai init` once more (`update` refreshes the plugins but doesn't add them), then restart OpenCode.
+- Checked on OpenCode 2.6.7 and 1.19.6 on Linux. In the OpenCode 2 desktop app a message waits for the next prompt.
+
 ## 1.6.0
 
 Google Antigravity (the app, the IDE and the `agy` command) is a supported harness.

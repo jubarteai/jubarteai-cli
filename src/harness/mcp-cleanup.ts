@@ -17,11 +17,12 @@ import { editTomlFile, removeTomlTable, TomlConflictError } from "../safe-edit/t
 import { assertSafeTarget, type RefusalReason } from "../safe-edit/file-guards.js";
 import { harnessGroup } from "../safe-edit/plan.js";
 import type { PlanStep, StepResult } from "../safe-edit/plan.js";
+import { opencodeDir } from "./opencode-plugin.js";
 import type { CleanupScope, ManualInstructions } from "./types.js";
 import type { HarnessId } from "../session/harness-env.js";
 
-/** The harnesses with an MCP entry to look for: the six install.sh wrote one for, and Antigravity, whose entry people add from the dashboard. */
-export type CleanupHarness = Extract<HarnessId, "claude-code" | "codex" | "cursor" | "vscode" | "windsurf" | "zed" | "antigravity">;
+/** The harnesses with an MCP entry to look for: the six install.sh wrote one for, and Antigravity and OpenCode, whose entry people add from the dashboard. */
+export type CleanupHarness = Extract<HarnessId, "claude-code" | "codex" | "cursor" | "vscode" | "windsurf" | "zed" | "antigravity" | "opencode">;
 
 export const MCP_SERVER_NAME = "jubarteai";
 const CODEX_TABLE = `mcp_servers.${MCP_SERVER_NAME}`;
@@ -293,6 +294,19 @@ async function targetsFor(harness: CleanupHarness, scope: CleanupScope): Promise
     case "antigravity": {
       out.push(jsonTarget(harness, path.join(home, ".gemini", "config", "mcp_config.json"), false, ["mcpServers", MCP_SERVER_NAME], "user config"));
       jsonName([".agents", "mcp_config.json"], ["mcpServers", MCP_SERVER_NAME], "project config");
+      break;
+    }
+    case "opencode": {
+      // OpenCode 2 keeps servers under mcp.servers, OpenCode 1 under mcp.
+      const names = ["opencode.jsonc", "opencode.json"];
+      const entries = [["mcp", "servers", MCP_SERVER_NAME], ["mcp", MCP_SERVER_NAME]];
+      for (const entry of entries) {
+        for (const name of names) {
+          out.push(jsonTarget(harness, path.join(opencodeDir(env, home), name), false, entry, "user config"));
+          jsonName([name], entry, "project config");
+          jsonName([".opencode", name], entry, "project config");
+        }
+      }
       break;
     }
   }

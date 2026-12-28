@@ -269,7 +269,7 @@ describe("init with an environment key and --yes (the bootstrap path)", () => {
     const result = await run(["init", "--yes"]);
     expect(result.code, result.err).toBe(0);
     expect(result.err).toContain("OpenCode: session hooks");
-    expect(result.err).toContain("so jubarteai does not write any");
+    expect(result.err).toContain("Run jubarteai init again where");
     expect(result.err).toContain("`jubarteai connect`");
     // On Windows the hook command is the bare name itself, so there is no absolute form to keep out.
     if (posix) expect(result.err).not.toContain(`${hookCommandPrefix} connect`);

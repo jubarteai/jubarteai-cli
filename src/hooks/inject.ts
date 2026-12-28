@@ -40,6 +40,7 @@ export function injectionSupported(harness: HarnessId, event: HookEvent): boolea
     case "codex":
     case "gemini-cli":
     case "antigravity":
+    case "opencode":
       return true;
     case "cursor":
     case "vscode":
@@ -47,7 +48,6 @@ export function injectionSupported(harness: HarnessId, event: HookEvent): boolea
       return event === "session-start";
     case "windsurf":
     case "zed":
-    case "opencode":
       return false;
   }
 }
@@ -63,6 +63,7 @@ export function formatInjection(harness: HarnessId, event: HookEvent, text: stri
   switch (harness) {
     case "claude-code":
     case "codex":
+    case "opencode":
       return `${text}\n`;
     case "gemini-cli":
       return `${JSON.stringify({
@@ -80,7 +81,6 @@ export function formatInjection(harness: HarnessId, event: HookEvent, text: stri
       return `${JSON.stringify({ additionalContext: text })}\n`;
     case "windsurf":
     case "zed":
-    case "opencode":
       return "";
   }
 }

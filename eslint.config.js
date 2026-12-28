@@ -14,4 +14,9 @@ export default tseslint.config(
     files: ["bin/**/*.js", "scripts/**/*.mjs"],
     languageOptions: { globals: nodeGlobals },
   },
+  {
+    // OpenCode loads these as they are, in Bun.
+    files: ["assets/opencode/*.js"],
+    languageOptions: { globals: { ...nodeGlobals, setTimeout: "readonly", clearTimeout: "readonly", AbortController: "readonly" } },
+  },
 );
