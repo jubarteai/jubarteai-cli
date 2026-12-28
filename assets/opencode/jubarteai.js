@@ -19,7 +19,8 @@ function run(args, { cwd, sessionID, input, detached = false }) {
   env.OPENCODE_SESSION_ID = sessionID;
   const windows = process.platform === "win32";
   const child = spawn(PROGRAM[0], [...PROGRAM.slice(1), ...args], {
-    cwd, env, detached, shell: windows, windowsHide: true, stdio: [input === undefined ? "ignore" : "pipe", detached ? "ignore" : "pipe", "ignore"],
+    // A Windows child outlives its parent anyway, and a detached one would get a console of its own.
+    cwd, env, detached: detached && !windows, shell: windows, windowsHide: true, stdio: [input === undefined ? "ignore" : "pipe", detached ? "ignore" : "pipe", "ignore"],
   });
   let out = "";
   child.stdout?.setEncoding("utf8").on("data", (chunk) => { out += chunk; });

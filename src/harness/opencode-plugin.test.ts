@@ -10,6 +10,8 @@ import { hookPluginPath, pluginFiles, writePlugin } from "./opencode-plugin.js";
 const AGENT = "aaaaaaaa-0000-4000-8000-000000000001";
 const IDENTITY = `Your JubarteAI agent_id is ${AGENT} (Swift Otter).`;
 
+vi.setConfig({ testTimeout: 60_000 });
+
 type Call = { args: string[]; session: string; input: { session_id: string; cwd: string } | null; claude: boolean };
 type Handler = (input: never, output?: never) => Promise<void>;
 
@@ -44,8 +46,11 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, Symbol.for("jubarteai.opencode.v1"));
   if (savedHome === undefined) delete process.env.HOME;
   else process.env.HOME = savedHome;
-  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
+
+/** Each call is a process of its own, which takes a while to start on a busy Windows machine. */
+const settled = <T>(check: () => T): Promise<T> => vi.waitFor(check, { timeout: 10_000, interval: 50 });
 
 const calls = (): Call[] =>
   existsSync(join(root, "calls"))
@@ -96,19 +101,19 @@ describe("OpenCode 2", () => {
     await oc.prompt("root");
     expect(oc.added.at(-1)?.text).toBe("JubarteAI messages: hi");
     oc.cleanup();
-    await vi.waitFor(() => expect(ran().at(-1)).toBe("hook session-end"));
+    await settled(() => expect(ran().at(-1)).toBe("hook session-end"));
   });
 
   it("says the identity again after a compaction, and ends a deleted session", async () => {
     const oc = await v2();
     await oc.prompt("root");
     oc.emit({ type: "session.compaction.ended", data: { sessionID: "root" } });
-    await vi.waitFor(async () => {
+    await settled(async () => {
       await oc.prompt("root");
       expect(oc.added).toHaveLength(2);
     });
     oc.emit({ type: "session.deleted", data: { sessionID: "root" } });
-    await vi.waitFor(() => expect(ran().at(-1)).toBe("hook session-end"));
+    await settled(() => expect(ran().at(-1)).toBe("hook session-end"));
     oc.cleanup();
   });
 
@@ -138,20 +143,20 @@ describe("OpenCode 2", () => {
     })) as () => void;
     const emit = (type: string, sessionID: string) => handlers.get(type)?.({ data: { sessionID } });
     for (const id of ["child", "elsewhere", "root", "root"]) emit("session.execution.succeeded", id);
-    await vi.waitFor(() => expect(calls().map((call) => [...call.args, call.session])).toEqual([["inbox", "--watch", "--session", "root"]]));
+    await settled(() => expect(calls().map((call) => [...call.args, call.session])).toEqual([["inbox", "--watch", "--session", "root"]]));
 
     put("inbox", "JubarteAI messages: second\n");
     put("wake", '{"messages":[{"content":"first"}],"result":{}}\n{"pending":1}\n');
-    await vi.waitFor(() => expect(woken).toHaveLength(1));
+    await settled(() => expect(woken).toHaveLength(1));
     expect(woken[0]?.text).toContain("arrived while this session was idle");
     expect(woken[0]?.text).toContain('JubarteAI messages: {"messages":[{"content":"first"}]}\nJubarteAI messages: second');
 
     // A session with work to do isn't watched: its next prompt brings the messages.
     emit("session.execution.succeeded", "root");
-    await vi.waitFor(() => expect(ran().filter((c) => c === "inbox --watch")).toHaveLength(2));
+    await settled(() => expect(ran().filter((c) => c === "inbox --watch")).toHaveLength(2));
     emit("session.execution.started", "root");
     cleanup();
-    await vi.waitFor(() => expect(ran().at(-1)).toBe("hook session-end"));
+    await settled(() => expect(ran().at(-1)).toBe("hook session-end"));
     expect(woken).toHaveLength(1);
     expect(handlers.size).toBe(0);
   });
@@ -189,14 +194,14 @@ describe("OpenCode 1", () => {
     await oc.idle("root");
     put("wake", '{"messages":[],"result":{}}\n{"pending":1}\n');
     put("inbox", "JubarteAI messages: hi\n");
-    await vi.waitFor(() => expect(oc.prompts).toHaveLength(1));
+    await settled(() => expect(oc.prompts).toHaveLength(1));
     expect(oc.prompts[0]).toMatchObject({ path: { id: "root" }, body: { agent: "build", model: { modelID: "m" } } });
     const text = oc.prompts[0]?.body.parts[0]?.text ?? "";
     expect(text).toContain("JubarteAI messages: hi");
     // Its own wake-up is not another prompt to add to.
     expect(await oc.say("root", text)).toEqual([text]);
     await oc.hooks["dispose"]?.(undefined as never);
-    await vi.waitFor(() => expect(ran()).toEqual(["hook session-start", "inbox --watch", "hook user-prompt-submit", "hook session-end"]));
+    await settled(() => expect(ran()).toEqual(["hook session-start", "inbox --watch", "hook user-prompt-submit", "hook session-end"]));
   });
 
   it("never watches a run with nobody at the screen", async () => {
@@ -205,7 +210,7 @@ describe("OpenCode 1", () => {
     await oc.say("root");
     await oc.idle("root");
     await oc.hooks["dispose"]?.(undefined as never);
-    await vi.waitFor(() => expect(ran()).toEqual(["hook session-start", "hook session-end"]));
+    await settled(() => expect(ran()).toEqual(["hook session-start", "hook session-end"]));
   });
 
   it("leaves `setup`, which OpenCode 1.19 also calls, with nothing to do", async () => {
