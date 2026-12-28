@@ -29,9 +29,15 @@ describe("sessionFromEnv", () => {
     expect(sessionFromEnv({ CLAUDE_CODE_SESSION_ID: "a\u0000b", CODEX_THREAD_ID: "ok" })?.harness).toBe("codex");
   });
 
-  it("lists the nine harnesses of spec §9", () => {
+  it("reads Antigravity's conversation, a subagent's as its parent's, and none when another harness is named too", () => {
+    expect(sessionFromEnv({ ANTIGRAVITY_CONVERSATION_ID: "conv" })).toEqual({ harness: "antigravity", sessionId: "conv" });
+    expect(sessionFromEnv({ ANTIGRAVITY_CONVERSATION_ID: "child", ANTIGRAVITY_ROOT_CONVERSATION_ID: "conv" })?.sessionId).toBe("conv");
+    expect(sessionFromEnv({ ANTIGRAVITY_CONVERSATION_ID: "conv", CLAUDE_CODE_SESSION_ID: "c" })).toBeNull();
+  });
+
+  it("lists the nine harnesses of spec §9 and Antigravity", () => {
     expect([...HARNESS_IDS].sort()).toEqual(
-      ["claude-code", "codex", "copilot-cli", "cursor", "gemini-cli", "opencode", "vscode", "windsurf", "zed"].sort(),
+      ["antigravity", "claude-code", "codex", "copilot-cli", "cursor", "gemini-cli", "opencode", "vscode", "windsurf", "zed"].sort(),
     );
   });
 });

@@ -15,7 +15,7 @@ import { codexUserFile, readCodexEntry, seatForBearer } from "../harness/codex-e
 import { defaultDetectEnv, detectHarnesses } from "../harness/detect.js";
 import { shownPath } from "../harness/mcp-cleanup.js";
 import type { HarnessAdapter, InitCtx } from "../harness/types.js";
-import { ownHookFile } from "../hooks/events.js";
+import { ownHookFile, ownHooksSection } from "../hooks/events.js";
 import { inspectInstructions, notProjectReason } from "../install/agents-md.js";
 import { resolveCliCommand } from "../install/cli-command.js";
 import { runCommand } from "../install/run.js";
@@ -282,7 +282,7 @@ function hookCommandCheck(adapter: HarnessAdapter, ctx: InitCtx): Check | null {
   if (file === null) return null;
   const read = readJsonObject(file);
   if (read.status !== "ok") return null;
-  const commands = commandStrings(read.doc["hooks"]).filter((command) => HOOK_COMMAND.test(command));
+  const commands = commandStrings(ownHooksSection(adapter.id, read.doc)).filter((command) => HOOK_COMMAND.test(command));
   if (commands.length === 0) return null;
   const problems = [...new Set(commands.flatMap((command) => hookProblems(command, ctx.which)))];
   return {

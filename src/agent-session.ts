@@ -26,6 +26,7 @@ export const AGENT_SESSION_VARS = [
   "GEMINI_CLI",
   "OPENCODE",
   "CURSOR_AGENT",
+  "ANTIGRAVITY_AGENT",
   "AI_AGENT",
 ] as const;
 

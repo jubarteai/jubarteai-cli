@@ -38,7 +38,7 @@ import { createUi } from "../ui/index.js";
 import { projectRootOf } from "./init.js";
 
 const DISPLAY_MAX = 200;
-const CLEANUP_HARNESSES: readonly CleanupHarness[] = ["claude-code", "codex", "cursor", "vscode", "windsurf", "zed"];
+const CLEANUP_HARNESSES: readonly CleanupHarness[] = ["claude-code", "codex", "cursor", "vscode", "windsurf", "zed", "antigravity"];
 
 export const UNINSTALL_COPY = {
   title: "JubarteAI uninstaller",

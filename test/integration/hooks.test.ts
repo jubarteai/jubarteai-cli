@@ -170,6 +170,25 @@ describe("hook", () => {
     expect(parsed.hookSpecificOutput.additionalContext).toMatch(AGENT_LINE);
   });
 
+  test("Antigravity: one agent per conversation, checked once per turn, never for a subagent, and found by its shells", async () => {
+    const run = (event: string, extra: Record<string, unknown>) =>
+      box.run(["hook", event, "--harness", "antigravity"], { stdin: JSON.stringify({ conversationId: "conv-1", rootConversationId: "conv-1", workspacePaths: [box.repo], cwd: box.repo, ...extra }) });
+    const started = await run("session-start", { hookEventName: "SessionStart" });
+    const { injectSteps } = JSON.parse(started.stdout) as { injectSteps: Array<{ systemMessage: { systemMessage: string } }> };
+    const agentId = AGENT_LINE.exec(injectSteps[0]?.systemMessage.systemMessage ?? "")?.[1];
+    expect(fake.agents.map((a) => a.id)).toEqual([agentId]);
+
+    const before = fake.requests.length;
+    for (const extra of [{ invocationNum: 1 }, { invocationNum: 0, conversationId: "child" }]) expect((await run("user-prompt-submit", extra)).stdout).toBe("");
+    expect((await run("session-start", { conversationId: "child" })).stdout).toBe("");
+    expect(fake.requests.length).toBe(before);
+    await run("user-prompt-submit", { invocationNum: 0 });
+    expect(fake.toolCalls().at(-1)).toMatchObject({ name: "check_inbox", arguments: { agent_id: agentId } });
+
+    expect((await box.run(["list-agents"], { env: { ANTIGRAVITY_AGENT: "1", ANTIGRAVITY_CONVERSATION_ID: "child", ANTIGRAVITY_ROOT_CONVERSATION_ID: "conv-1" } })).code).toBe(0);
+    expect(fake.toolCalls().at(-1)?.arguments["agent_id"]).toBe(agentId);
+  });
+
   describe("stop (Claude Code: arm the inbox watcher before going idle)", () => {
     const watcher = (agentId: string) => ({ type: "shell", status: "running", command: `jubarteai inbox --agent ${agentId} --watch --session` });
 

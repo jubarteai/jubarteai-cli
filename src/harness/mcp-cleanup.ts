@@ -20,8 +20,8 @@ import type { PlanStep, StepResult } from "../safe-edit/plan.js";
 import type { CleanupScope, ManualInstructions } from "./types.js";
 import type { HarnessId } from "../session/harness-env.js";
 
-/** The six harnesses install.sh wrote an MCP entry for. */
-export type CleanupHarness = Extract<HarnessId, "claude-code" | "codex" | "cursor" | "vscode" | "windsurf" | "zed">;
+/** The harnesses with an MCP entry to look for: the six install.sh wrote one for, and Antigravity, whose entry people add from the dashboard. */
+export type CleanupHarness = Extract<HarnessId, "claude-code" | "codex" | "cursor" | "vscode" | "windsurf" | "zed" | "antigravity">;
 
 export const MCP_SERVER_NAME = "jubarteai";
 const CODEX_TABLE = `mcp_servers.${MCP_SERVER_NAME}`;
@@ -288,6 +288,11 @@ async function targetsFor(harness: CleanupHarness, scope: CleanupScope): Promise
     case "zed": {
       out.push(jsonTarget(harness, path.join(zedConfigDir(home, scope.platform, env), "settings.json"), false, ["context_servers", MCP_SERVER_NAME], "user settings"));
       jsonName([".zed", "settings.json"], ["context_servers", MCP_SERVER_NAME], "project settings");
+      break;
+    }
+    case "antigravity": {
+      out.push(jsonTarget(harness, path.join(home, ".gemini", "config", "mcp_config.json"), false, ["mcpServers", MCP_SERVER_NAME], "user config"));
+      jsonName([".agents", "mcp_config.json"], ["mcpServers", MCP_SERVER_NAME], "project config");
       break;
     }
   }

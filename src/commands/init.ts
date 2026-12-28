@@ -653,7 +653,7 @@ export const initCommand: CommandDef = {
     { name: "keep-mcp", type: "boolean", description: "Keep the jubarteai MCP entries in your editors' configs" },
     { name: "no-hooks", type: "boolean", description: "Don't add the session hooks" },
     { name: "no-permissions", type: "boolean", description: "Don't add the permission rule that lets agents run jubarteai" },
-    { name: "skip-harness", type: "string[]", description: "Leave a harness out (repeat for several): claude-code, codex, cursor, vscode, windsurf, zed, gemini-cli, opencode, copilot-cli" },
+    { name: "skip-harness", type: "string[]", description: "Leave a harness out (repeat for several): claude-code, codex, cursor, vscode, windsurf, zed, gemini-cli, opencode, copilot-cli, antigravity" },
     { name: "show-changes", type: "boolean", description: "Print the exact entries to be written before asking" },
   ],
   run: (ctx, args) => runInit(ctx, args),

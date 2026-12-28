@@ -58,7 +58,7 @@ describe("install constants", () => {
 
 describe("SKILL_AGENT_DIRS", () => {
   it("covers every verified harness plus universal", () => {
-    const ids = ["claude-code", "codex", "cursor", "github-copilot", "windsurf", "zed", "gemini-cli", "opencode", "universal"];
+    const ids = ["claude-code", "codex", "cursor", "github-copilot", "windsurf", "zed", "gemini-cli", "opencode", "antigravity", "universal"];
     expect(Object.keys(SKILL_AGENT_DIRS).sort()).toEqual([...ids].sort());
   });
 
@@ -67,7 +67,7 @@ describe("SKILL_AGENT_DIRS", () => {
     expect(SKILL_AGENT_DIRS["windsurf"]).toEqual({ project: ".windsurf/skills", global: ".codeium/windsurf/skills" });
     // Every agent whose project dir is .agents/skills shares ~/.agents/skills for a global install,
     // not the folder its own docs row lists (~/.cursor/skills, ~/.copilot/skills, ...).
-    for (const id of ["codex", "cursor", "github-copilot", "zed", "gemini-cli", "opencode", "universal"]) {
+    for (const id of ["codex", "cursor", "github-copilot", "zed", "gemini-cli", "opencode", "antigravity", "universal"]) {
       expect(SKILL_AGENT_DIRS[id], id).toEqual({ project: ".agents/skills", global: ".agents/skills" });
     }
   });

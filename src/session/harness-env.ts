@@ -11,7 +11,8 @@ export type HarnessId =
   | "zed"
   | "gemini-cli"
   | "opencode"
-  | "copilot-cli";
+  | "copilot-cli"
+  | "antigravity";
 
 export const HARNESS_IDS: readonly HarnessId[] = [
   "claude-code",
@@ -23,6 +24,7 @@ export const HARNESS_IDS: readonly HarnessId[] = [
   "gemini-cli",
   "opencode",
   "copilot-cli",
+  "antigravity",
 ];
 
 const MAX_SESSION_ID_CHARS = 256;
@@ -39,16 +41,20 @@ function cleanSessionId(value: string | undefined): string | null {
 /**
  * The harness session this process was started in, or null when none is known.
  * `CLAUDE_CODE_SESSION_ID` is verified (spec §9, P3). `CODEX_THREAD_ID` is an unofficial
- * fallback for Codex. When both are set the process is nested (one harness launched inside the
- * other, so the two sessions can't be told apart from here): no session, hence no cache. The hook's
+ * fallback for Codex. Antigravity names the conversation in its agents' shells; a subagent's shell has
+ * its own id beside its parent's, and the parent's is the session. When more than one harness is named the
+ * process is nested (one launched inside the other, so the sessions can't be told apart from here): no
+ * session, hence no cache. The hook's
  * identity line and `--agent` cover that case, and a wrong guess would put one session's agent in
  * the other's cache.
  */
 export function sessionFromEnv(env: NodeJS.ProcessEnv = process.env): { harness: HarnessId; sessionId: string } | null {
   const claude = cleanSessionId(env["CLAUDE_CODE_SESSION_ID"]);
   const codex = cleanSessionId(env["CODEX_THREAD_ID"]);
-  if (claude !== null && codex !== null) return null;
-  if (claude !== null) return { harness: "claude-code", sessionId: claude };
-  if (codex !== null) return { harness: "codex", sessionId: codex };
-  return null;
+  const antigravity = cleanSessionId(env["ANTIGRAVITY_ROOT_CONVERSATION_ID"]) ?? cleanSessionId(env["ANTIGRAVITY_CONVERSATION_ID"]);
+  const found: Array<{ harness: HarnessId; sessionId: string }> = [];
+  if (claude !== null) found.push({ harness: "claude-code", sessionId: claude });
+  if (codex !== null) found.push({ harness: "codex", sessionId: codex });
+  if (antigravity !== null) found.push({ harness: "antigravity", sessionId: antigravity });
+  return found.length === 1 ? (found[0] ?? null) : null;
 }
