@@ -71,9 +71,8 @@ export function agentsMdSnippet(): string {
 
 /**
  * Every section an earlier installer wrote, oldest first, exactly as rendered before the `<repo-slug>`
- * substitution; the last entry is the section of the app's pre-CLI installer. `update` replaces a section only
- * when it is byte-identical to one of these (slug filled in): any other text is the user's. When the snippet
- * changes, append the old text here before editing the asset.
+ * substitution. `update` replaces a section only when it is byte-identical to one of these (slug filled in):
+ * any other text is the user's. When the snippet changes, append the old text here before editing the asset.
  */
 export function agentsMdSnippetHistory(): string[] {
   const parsed: unknown = JSON.parse(readFileSync(HISTORY_ASSET, "utf8"));

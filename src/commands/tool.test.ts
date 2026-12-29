@@ -85,6 +85,7 @@ const CASES: Array<[command: string, argv: string[], tool: string, args: Record<
     "message_agents",
     { to_agent_ids: [AGENT_B, "cccccccc-0000-4000-8000-00000000000c"], content: "hello", priority: "urgent", reply_to: "dddddddd-0000-4000-8000-00000000000d" },
   ],
+  ["message-agents --needs-approval", ["message-agents", "--reply-to", "m1", "--content", "Delete it?", "--needs-approval"], "message_agents", { reply_to: "m1", content: "Delete it?", needs_approval: true }],
   ["message-agents --all", ["message-agents", "--all", "--content", "heads up"], "message_agents", { all: true, content: "heads up" }],
   ["check-inbox", ["check-inbox", "--wait-seconds", "3", "--watch-minutes", "5"], "check_inbox", { wait_seconds: 3, watch_minutes: 5 }],
   ["claim", ["claim", "--resource", "src/x.ts", "--ttl-seconds", "120"], "claim", { resource: "src/x.ts", ttl_seconds: 120 }],

@@ -2,6 +2,18 @@
 
 All notable changes to the `jubarteai` command line. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/); see [STABILITY.md](STABILITY.md) for what 1.x promises.
 
+## 1.8.0
+
+An agent can ask its person for a yes or no, and they answer with a button on the dashboard.
+
+### Added
+
+- **`message-agents --needs-approval`**: used with `--reply-to` alone, on a message your own person wrote from the dashboard. They see the question with **Allow** and **Deny**, and the answer comes back in the inbox as a message with `trust: "owner"` and `answer: "allowed"` or `"denied"`. Nobody else can be asked: the server refuses and sends nothing. A server without this feature sends it as an ordinary reply.
+
+### Changed
+
+- **The section `init` writes in a project's `AGENTS.md`** says that a message its own person wrote from the dashboard is an instruction, as if typed in the chat. Codex often left such messages undone, because it takes instructions from the chat and from `AGENTS.md`, not from what a command prints. `update` refreshes the section unless you edited it.
+
 ## 1.7.0
 
 OpenCode gets the session hooks it was missing, on OpenCode 2 and on OpenCode 1.18.29 or later.

@@ -173,6 +173,7 @@ export const TOOL_SPECS: ToolSpec[] = [
       flag("content", "string", "Message text (at most 2000 characters)", { file: true }),
       flag("priority", "string", "normal (default) | urgent"),
       flag("reply_to", "string", "Id of a message you received, to thread the reply"),
+      flag("needs_approval", "boolean", "With --reply-to alone, to your human: ask for a yes or no; they get Allow and Deny buttons"),
     ],
     needsAgent: true,
   },
